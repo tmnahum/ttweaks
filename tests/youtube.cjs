@@ -1,0 +1,81 @@
+// Run from the extension root with playwright-core and CHROME_PATH installed.
+const { chromium } = require("playwright-core");
+const assert = require("node:assert/strict");
+const path = process.cwd();
+const id = require("node:crypto").createHash("sha256").update(path).digest("hex")
+  .slice(0, 32).replace(/./g, digit => String.fromCharCode(97 + parseInt(digit, 16)));
+
+async function test() {
+  const browser = await chromium.launchPersistentContext("", {
+    executablePath: process.env.CHROME_PATH,
+    channel: "chromium",
+    args: ["--disable-extensions-except=" + path, "--load-extension=" + path],
+    ignoreDefaultArgs: ["--disable-extensions"]
+  });
+  try {
+    browser.setDefaultTimeout(4000);
+    const page = await browser.newPage();
+    const settings = await browser.newPage();
+    await page.route("**/*", route => route.fulfill({
+      contentType: "text/html",
+      body: `<ytd-watch-flexy><div id="related" hidden></div><div id="chat">Chat</div>
+        <div id="related" style="width:400px"><section><div id="list">Videos</div></section></div>
+        </ytd-watch-flexy>`
+    }));
+    await page.goto("https://www.youtube.com/watch?v=one");
+    const button = page.locator(".ytrc-toggle");
+    const none = page.locator(".ytrc-none");
+    const videos = page.locator("#list");
+    const hidden = { state: "hidden" };
+    const box = await button.boundingBox();
+    assert(Math.abs(box.x + box.width / 2 - 208) < 1);
+    await settings.goto("chrome-extension://" + id + "/settings/index.html");
+    const toggles = settings.locator("article input[role=switch]");
+    await toggles.nth(1).check();
+    await page.locator(".ytrc-all").click();
+    await videos.waitFor();
+    assert(await toggles.first().isChecked());
+    await button.click();
+    await videos.waitFor(hidden);
+    assert.equal(await none.getAttribute("aria-pressed"), "true");
+
+    for (const [bar, chip] of [
+      ["yt-related-chip-cloud-renderer", "yt-chip-cloud-chip-renderer"],
+      ["yt-chip-bar-view-model", "yt-chip-view-model"]
+    ]) {
+      await page.locator("section").evaluate((section, markup) => {
+        section.innerHTML = markup;
+      }, `<header><${bar}><div id="chips"><${chip} selected>All</${chip}>
+        <${chip}><span>For you</span></${chip}></div></${bar}></header>
+        <div id="list">Videos</div>`);
+      await page.locator("#chips > .ytrc-none:first-child").waitFor();
+      await videos.waitFor(hidden);
+      assert.equal(await none.count(), 1);
+      await page.getByText("All", { exact: true }).click();
+      await videos.waitFor();
+      await none.click();
+      await videos.waitFor(hidden);
+      await page.getByText("For you").click();
+      await videos.waitFor();
+      assert.equal(await button.getAttribute("aria-expanded"), "true");
+      await button.click();
+    }
+    await toggles.first().uncheck();
+    await button.waitFor(hidden);
+    await page.getByText("All", { exact: true }).click();
+    await videos.waitFor();
+    await page.evaluate(() => {
+      history.pushState({}, "", "/watch?v=two");
+      window.dispatchEvent(new Event("yt-navigate-finish"));
+    });
+    await videos.waitFor(hidden);
+    await page.locator("#chat").waitFor();
+    await toggles.nth(1).uncheck();
+    await videos.waitFor();
+    assert.equal(await none.count(), 0);
+    console.log("YouTube sidebar tests passed");
+  } finally {
+    await browser.close();
+  }
+}
+test().catch(error => { console.error(error); process.exitCode = 1; });

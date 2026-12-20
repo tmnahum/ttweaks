@@ -6,7 +6,6 @@ const ttweaks = {
       title: "Collapse related videos",
       description: "Add a show/hide button above recommendations on watch pages.",
       enabled: true,
-      exclusiveWith: "youtube.none",
       settings: {
         initial: {
           label: "When opening a video",
@@ -18,9 +17,8 @@ const ttweaks = {
     "youtube.none": {
       site: "YouTube",
       title: "None filter for related videos",
-      description: "Add None before YouTube’s filters. Choose any other filter to show videos. Replaces the show/hide button.",
+      description: "Add None before YouTube’s filters. Choose any other filter to show videos. Works with the show/hide button. Its starting setting takes priority when both are on.",
       enabled: false,
-      exclusiveWith: "youtube.related",
       settings: {
         initial: {
           label: "When opening a video",

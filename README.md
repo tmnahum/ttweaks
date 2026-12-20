@@ -13,8 +13,9 @@ to reverse that behavior. The tweak leaves playlists, chat and queues alone.
 
 **YouTube · None filter for related videos** adds None before the native filters.
 Choose None to hide recommendations or any YouTube filter to restore them.
-Enabling either YouTube tweak switches off the other. If YouTube does not
-provide a filter row, the None tweak leaves the sidebar unchanged.
+Both controls can be enabled together and stay in sync. When both are on,
+the None filter’s starting setting applies. If YouTube omits the filters,
+ttweaks supplies None and All until the native filters appear.
 
 ## Install for development
 

@@ -1,6 +1,7 @@
 /* Only the recommendation container is touched. Queue, playlists, chat, and
    YouTube's other sidebar panels live outside #related and remain visible. */
-#related.ytrc-collapsed > :not(.ytrc-toggle) {
+#related.ytrc-collapsed > :not(.ytrc-toggle, .ytrc-bar, :has(.ytrc-bar)),
+#related.ytrc-collapsed :has(.ytrc-bar) > :not(.ytrc-bar, :has(.ytrc-bar)) {
   display: none !important;
 }
 
@@ -38,7 +39,9 @@ html[dark="true"] #related > .ytrc-toggle {
   color: var(--yt-spec-text-secondary, #aaa);
 }
 
-#related .ytrc-none {
+#related :is(.ytrc-none, .ytrc-all) {
+  display: inline-flex;
+  align-items: center;
   flex: none;
   align-self: center;
   margin-inline-end: 8px;
@@ -52,25 +55,19 @@ html[dark="true"] #related > .ytrc-toggle {
   color: var(--yt-spec-text-primary, #111);
 }
 
-#related .ytrc-none:hover {
+#related :is(.ytrc-none, .ytrc-all):hover {
   background: var(--yt-spec-button-chip-background-hover, #ddd);
 }
 
-#related .ytrc-none[aria-pressed="true"] {
+#related :is(.ytrc-none, .ytrc-all)[aria-pressed="true"] {
   background: var(--yt-spec-text-primary, #111);
   color: var(--yt-spec-text-primary-inverse, white);
 }
 
-/* Keep the entire filter bar, including scroll arrows, available. */
-#related.ytrc-path > :not(.ytrc-path),
-#related .ytrc-path:not(.ytrc-bar) > :not(.ytrc-path) {
-  display: none !important;
-}
-
-#related .ytrc-bar :is(yt-chip-cloud-chip-renderer, yt-chip-view-model, chip-view-model, .ytChipShapeChip, button:not(.ytrc-none))[aria-selected="true"],
-#related .ytrc-bar yt-chip-cloud-chip-renderer[selected],
-#related .ytrc-bar yt-chip-cloud-chip-renderer[selected] #chip-container,
-#related .ytrc-bar .ytChipShapeActive {
+#related.ytrc-collapsed .ytrc-bar :is(yt-chip-cloud-chip-renderer, yt-chip-view-model, chip-view-model, .ytChipShapeChip, button:not(.ytrc-none))[aria-selected="true"],
+#related.ytrc-collapsed .ytrc-bar yt-chip-cloud-chip-renderer[selected],
+#related.ytrc-collapsed .ytrc-bar yt-chip-cloud-chip-renderer[selected] #chip-container,
+#related.ytrc-collapsed .ytrc-bar .ytChipShapeActive {
   background: var(--yt-spec-badge-chip-background, #eee) !important;
   color: var(--yt-spec-text-primary, #111) !important;
 }

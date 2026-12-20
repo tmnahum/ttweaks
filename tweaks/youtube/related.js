@@ -1,158 +1,135 @@
-ttweaks.register("youtube.related", options => watchRelated(options, false));
-ttweaks.register("youtube.none", options => watchRelated(options, true));
+// Both controls operate on the same list. Use one observer and one visibility
+// state so neither control can leave the other hidden or out of sync.
+{
+  let toggleOptions, filterOptions, stop;
+  function configure() {
+    stop?.();
+    stop = toggleOptions || filterOptions
+      ? watchRelated(toggleOptions, filterOptions)
+      : undefined;
+  }
+  ttweaks.observe("youtube.related", options => {
+    toggleOptions = options.enabled ? options : null;
+    configure();
+  }).catch(console.error);
+  ttweaks.observe("youtube.none", options => {
+    filterOptions = options.enabled ? options : null;
+    configure();
+  }).catch(console.error);
+}
 
-function watchRelated({ initial }, usePill) {
-  const RELATED_SELECTOR = "ytd-watch-flexy #related";
-  const BUTTON_CLASS = "ytrc-toggle";
-  const COLLAPSED_CLASS = "ytrc-collapsed";
+function watchRelated(toggle, filter) {
+  const bars = [
+    "yt-related-chip-cloud-renderer", "ytd-related-chip-cloud-renderer", "ytd-feed-filter-chip-bar-renderer",
+    "yt-chip-cloud-renderer", "yt-chip-cloud-view-model", "yt-chip-bar-view-model",
+    "chip-bar-view-model", ".ytChipBarViewModelHost", ".ytChipBarViewModelChipBar", "#chips"
+  ].join(",");
+  const chips = [
+    "yt-chip-cloud-chip-renderer", "yt-chip-view-model", "chip-view-model",
+    ".ytChipViewModelHost", ".ytChipShapeChip", "[role=tab]", "[role=option]"
+  ].join(",");
+  let video, root, bar, frame, expanded;
+  const button = makeButton("toggle", "", () => show(!expanded));
+  const none = makeButton("none", "None", () => show(false));
+  const all = makeButton("all", "All", () => show(true));
+  const fallback = document.createElement("div");
+  fallback.className = "ytrc-fallback";
+  fallback.append(all);
+  button.setAttribute("aria-controls", "related");
 
-  let currentVideo = null;
-  let expanded = false;
-  let frame = null;
-
-  const chipSelector = "yt-chip-cloud-chip-renderer, yt-chip-view-model, chip-view-model, .ytChipShapeChip, [role=tab]";
-  let pill, row, bar;
-  const path = new Set();
-
-  function clearPath() {
-    for (const node of path) node.classList.remove("ytrc-path", "ytrc-bar");
-    path.clear();
+  function makeButton(name, label, click) {
+    const node = document.createElement("button");
+    node.type = "button";
+    node.className = "ytrc-" + name;
+    node.textContent = label;
+    node.addEventListener("click", click);
+    return node;
   }
 
-  function selectFilter(event) {
-    if (!event.target.closest(chipSelector)) return;
-    expanded = true;
-    clearPath();
-    pill.setAttribute("aria-pressed", "false");
-    // Let YouTube handle the filter, even if All was already selected.
-  }
-
-  function restore() {
-    if (usePill) {
-      clearPath();
-      row?.removeEventListener("click", selectFilter, true);
-      pill?.remove();
-      pill = row = bar = null;
-      return;
-    }
-    document.querySelectorAll(`.${BUTTON_CLASS}`).forEach(button => button.remove());
-    document.querySelectorAll(`.${COLLAPSED_CLASS}`).forEach(el => el.classList.remove(COLLAPSED_CLASS));
-  }
-
-  function videoId() {
-    if (location.pathname !== "/watch") return null;
-    return new URL(location.href).searchParams.get("v");
-  }
-
-  function setButtonState(related, button) {
-    related.classList.toggle(COLLAPSED_CLASS, !expanded);
-    const label = expanded
-      ? "Hide related videos"
-      : "Show related videos";
+  function show(value) {
+    expanded = value;
+    root.classList.toggle("ytrc-collapsed", !expanded);
+    const label = expanded ? "Hide related videos" : "Show related videos";
     if (button.textContent !== label) button.textContent = label;
-
-    const ariaExpanded = String(expanded);
-    if (button.getAttribute("aria-expanded") !== ariaExpanded) {
-      button.setAttribute("aria-expanded", ariaExpanded);
-    }
+    button.setAttribute("aria-expanded", String(expanded));
+    none.setAttribute("aria-pressed", String(!expanded));
+    all.setAttribute("aria-pressed", String(expanded));
   }
 
-  function updatePill(related) {
-    const nextBar = related?.querySelector(
-      "yt-related-chip-cloud-renderer, ytd-feed-filter-chip-bar-renderer, yt-chip-cloud-renderer, yt-chip-cloud-view-model, #chips"
-    );
-    const first = nextBar?.querySelector(chipSelector);
-    if (!first) return restore();
-
-    if (row !== first.parentElement || bar !== nextBar) {
-      restore();
-      row = first.parentElement;
-      bar = nextBar;
-      pill = document.createElement("button");
-      pill.type = "button";
-      pill.className = "ytrc-none";
-      pill.textContent = "None";
-      pill.addEventListener("click", () => {
-        expanded = false;
-        updatePill(related);
-      });
-      row.addEventListener("click", selectFilter, true);
-    }
-    if (pill.nextElementSibling !== first) first.before(pill);
-    pill.setAttribute("aria-pressed", String(!expanded));
-    if (expanded) return;
-
-    // Only hide siblings between the filter bar and #related. YouTube
-    // sometimes nests the row inside a list header or replaces that list.
-    if (!path.has(related) || [...path].some(node => !node.contains(bar))) {
-      clearPath();
-      for (let node = bar; node; node = node.parentElement) {
-        path.add(node);
-        node.classList.add("ytrc-path");
-        if (node === related) break;
-      }
-      bar.classList.add("ytrc-bar");
-    }
+  function nativeClick(event) {
+    if (!none.contains(event.target) && event.target.closest(chips)) show(true);
   }
 
-  function addToggle() {
-    frame = null;
+  function setBar(next) {
+    if (bar === next) return;
+    bar?.classList.remove("ytrc-bar");
+    bar?.removeEventListener("click", nativeClick, true);
+    bar = next;
+    bar?.classList.add("ytrc-bar");
+    bar?.addEventListener("click", nativeClick, true);
+  }
 
-    const nextVideo = videoId();
-    if (!nextVideo) {
-      if (currentVideo) restore();
-      currentVideo = null;
-      expanded = false;
+  function detach() {
+    root?.classList.remove("ytrc-collapsed");
+    setBar(null);
+    button.remove();
+    none.remove();
+    fallback.remove();
+    root = null;
+  }
+
+  function placeFilter() {
+    for (const candidate of root.querySelectorAll(bars)) {
+      if (candidate.closest("[hidden]")) continue;
+      const first = candidate.querySelector(chips);
+      if (!first) continue;
+      setBar(candidate);
+      if (none.nextElementSibling !== first) first.before(none);
+      fallback.remove();
       return;
     }
+    // Some watch pages omit chips entirely or populate them asynchronously.
+    setBar(fallback);
+    if (none.parentNode !== fallback) fallback.prepend(none);
+    if (fallback.parentNode !== root) root.prepend(fallback);
+  }
 
-    if (nextVideo !== currentVideo) {
-      restore();
-      currentVideo = nextVideo;
-      expanded = initial === "expanded";
+  function update() {
+    frame = null;
+    const next = location.pathname === "/watch" && new URLSearchParams(location.search).get("v");
+    const changed = video !== next;
+    if (changed) {
+      video = next;
+      expanded = (filter || toggle).initial === "expanded";
     }
-
-    const related = document.querySelector(RELATED_SELECTOR);
-    if (usePill) return updatePill(related);
-    if (!related) return;
-
-    let button = related.querySelector(`:scope > .${BUTTON_CLASS}`);
-    if (!button) {
-      button = document.createElement("button");
-      button.type = "button";
-      button.className = BUTTON_CLASS;
-      button.setAttribute("aria-controls", "related");
-      button.addEventListener("click", () => {
-        expanded = !expanded;
-        setButtonState(related, button);
-      });
-      related.prepend(button);
+    const active = next && [...document.querySelectorAll("ytd-watch-flexy #related")]
+      .find(node => node.offsetWidth && !node.closest("[hidden]"));
+    if (!active) {
+      if (root) detach();
+      return;
     }
-
-    setButtonState(related, button);
+    const replaced = active !== root;
+    if (replaced) {
+      detach();
+      root = active;
+    }
+    if (filter) placeFilter();
+    if (toggle && root.firstElementChild !== button) root.prepend(button);
+    if (changed || replaced) show(expanded);
   }
 
   function schedule() {
-    if (frame === null) frame = requestAnimationFrame(addToggle);
+    if (frame == null) frame = requestAnimationFrame(update);
   }
-
-  // YouTube is a single-page app and may replace #related after navigation or
-  // while recommendations load, so keep the enhancement attached.
   const observer = new MutationObserver(schedule);
-  observer.observe(document, {
-    childList: true,
-    subtree: true
-  });
-
-  window.addEventListener("yt-navigate-finish", schedule);
-  window.addEventListener("popstate", schedule);
+  observer.observe(document, {childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"]});
+  const events = ["yt-navigate-finish", "popstate", "resize"];
+  for (const event of events) window.addEventListener(event, schedule);
   schedule();
-
   return () => {
     observer.disconnect();
-    window.removeEventListener("yt-navigate-finish", schedule);
-    window.removeEventListener("popstate", schedule);
-    if (frame !== null) cancelAnimationFrame(frame);
-    restore();
+    for (const event of events) window.removeEventListener(event, schedule);
+    if (frame != null) cancelAnimationFrame(frame);
+    detach();
   };
 }
