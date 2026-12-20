@@ -1,5 +1,6 @@
 /* Only the recommendation container is touched. Queue, playlists, chat, and
    YouTube's other sidebar panels live outside #related and remain visible. */
+#related.ytrc-closed > :not(.ytrc-toggle),
 #related.ytrc-collapsed > :not(.ytrc-toggle, .ytrc-bar, :has(.ytrc-bar)),
 #related.ytrc-collapsed :has(.ytrc-bar) > :not(.ytrc-bar, :has(.ytrc-bar)) {
   display: none !important;
@@ -39,7 +40,20 @@ html[dark="true"] #related > .ytrc-toggle {
   color: var(--yt-spec-text-secondary, #aaa);
 }
 
+#related .ytrc-bar {
+  --ytrc-neutral: var(--yt-spec-badge-chip-background, var(--yt-spec-additive-background, #eee));
+  --ytrc-ink: var(--yt-spec-text-primary, #111);
+  --ytrc-inverse: var(--yt-spec-text-primary-inverse, white);
+}
+
+html[dark] #related .ytrc-bar {
+  --ytrc-neutral: var(--yt-spec-badge-chip-background, var(--yt-spec-additive-background, #272727));
+  --ytrc-ink: var(--yt-spec-text-primary, #f1f1f1);
+  --ytrc-inverse: var(--yt-spec-text-primary-inverse, #0f0f0f);
+}
+
 #related .ytrc-none {
+  appearance: none;
   display: inline-flex;
   align-items: center;
   flex: none;
@@ -51,17 +65,35 @@ html[dark="true"] #related > .ytrc-toggle {
   border-radius: 8px;
   cursor: pointer;
   font: 500 14px Roboto, Arial, sans-serif;
-  background: var(--yt-spec-badge-chip-background, #eee);
-  color: var(--yt-spec-text-primary, #111);
+  background: var(--ytrc-neutral);
+  color: var(--ytrc-ink);
 }
 
 #related .ytrc-none:hover {
-  background: var(--yt-spec-button-chip-background-hover, #ddd);
+  background: var(--yt-spec-button-chip-background-hover, color-mix(in srgb, var(--ytrc-ink) 12%, var(--ytrc-neutral)));
 }
 
-/* Leave the native filter selected: it is still the filter used on reopen.
-   A checkmark indicates hidden results without painting a second active tag. */
-#related .ytrc-none[aria-pressed="true"]::before {
-  content: "✓";
-  margin-inline-end: 4px;
+#related .ytrc-none[aria-pressed="true"] {
+  background: var(--ytrc-ink);
+  color: var(--ytrc-inverse);
+}
+
+/* Neutralize only the painted pill, never the rectangular renderer around
+   it. YouTube keeps its own selection and handles the next native click. */
+#related.ytrc-collapsed .ytrc-bar :is(
+  yt-chip-cloud-chip-renderer[selected] #chip-container,
+  yt-chip-cloud-chip-renderer[selected]:not(:has(#chip-container)),
+  .ytChipShapeActive,
+  .ytChipShapeChip[aria-selected="true"],
+  :is(yt-chip-view-model, chip-view-model, .ytChipViewModelHost)[selected] .ytChipShapeChip,
+  :is([aria-selected="true"], [aria-pressed="true"]):not(.ytrc-none):not(:has(.ytChipShapeChip, #chip-container))
+) {
+  background-color: var(--ytrc-neutral) !important;
+  color: var(--ytrc-ink) !important;
+  border-radius: 8px;
+}
+
+/* Older layouts can also paint the selected outer host behind the pill. */
+#related.ytrc-collapsed .ytrc-bar yt-chip-cloud-chip-renderer[selected]:has(#chip-container) {
+  background: transparent !important;
 }

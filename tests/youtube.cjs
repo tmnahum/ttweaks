@@ -49,26 +49,42 @@ async function test() {
       ["yt-related-chip-cloud-renderer", "yt-chip-cloud-chip-renderer"],
       ["yt-chip-bar-view-model", "yt-chip-view-model"]
     ]) {
+      const surface = chip === "yt-chip-view-model"
+        ? '<button class="ytChipShapeChip ytChipShapeActive" aria-selected="true">All</button>'
+        : '<div id="chip-container">All</div>';
       await page.locator("section").evaluate((section, markup) => {
         section.innerHTML = markup;
         window.originalTag = section.querySelector("[selected]");
         window.originalTag.addEventListener("click", () => window.tagClicked = true);
         window.tagClicked = false;
-      }, `<header><${bar}><div id="chips"><${chip} selected>All</${chip}>
+      }, `<header><${bar}><div id="chips"><${chip} selected>${surface}</${chip}>
         <${chip}><span>For you</span></${chip}></div></${bar}></header>
         <div id="list">Videos</div>`);
-      await page.locator("#chips > .ytrc-none:first-child").waitFor();
+      await page.locator("#chips > .ytrc-none:first-child").waitFor({ state: "attached" });
+      assert(!await none.isVisible());
+      await button.click();
+      await none.waitFor();
       await videos.waitFor(hidden);
       assert.equal(await none.count(), 1);
       const original = page.locator("#chips [selected]");
       assert(await original.evaluate(tag => tag === window.originalTag));
       assert.equal(await original.evaluate(tag => getComputedStyle(tag).backgroundColor), "rgba(0, 0, 0, 0)");
       assert.equal(await none.getAttribute("aria-pressed"), "true");
-      const color = await none.evaluate(tag => getComputedStyle(tag).backgroundColor);
+      const native = original.locator("#chip-container, .ytChipShapeChip");
+      await native.evaluate(tag => { tag.style.backgroundColor = "rgb(17, 17, 17)"; });
+      const color = tag => tag.evaluate(node => getComputedStyle(node).backgroundColor);
+      assert.equal(await color(none), "rgb(17, 17, 17)");
+      assert.equal(await color(native), "rgb(238, 238, 238)");
+      await page.evaluate(() => document.documentElement.setAttribute("dark", ""));
+      assert.equal(await color(none), "rgb(241, 241, 241)");
+      assert.equal(await color(native), "rgb(39, 39, 39)");
       await page.getByText("All", { exact: true }).click();
+      assert.equal(await color(none), "rgb(39, 39, 39)");
+      await page.evaluate(() => document.documentElement.removeAttribute("dark"));
       assert(await page.evaluate(() => window.tagClicked));
       assert.equal(await none.getAttribute("aria-pressed"), "false");
-      assert.equal(await none.evaluate(tag => getComputedStyle(tag).backgroundColor), color);
+      assert.equal(await color(none), "rgb(238, 238, 238)");
+      assert.equal(await color(native), "rgb(17, 17, 17)");
       await videos.waitFor();
       await none.click();
       await videos.waitFor(hidden);
@@ -77,6 +93,13 @@ async function test() {
       assert.equal(await none.getAttribute("aria-pressed"), "false");
       await videos.waitFor();
       assert.equal(await button.getAttribute("aria-expanded"), "true");
+      await button.click();
+      await none.waitFor(hidden);
+      await videos.waitFor(hidden);
+      await button.click();
+      await none.waitFor();
+      assert.equal(await none.getAttribute("aria-pressed"), "true");
+      assert(!await videos.isVisible());
       await button.click();
     }
     await toggles.first().uncheck();

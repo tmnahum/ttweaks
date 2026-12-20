@@ -1,5 +1,4 @@
-// Both controls operate on the same list. Use one observer and one visibility
-// state so neither control can leave the other hidden or out of sync.
+// The outer button gates the entire sidebar. None gates only the results.
 {
   let toggleOptions, filterOptions, stop;
   function configure() {
@@ -28,9 +27,13 @@ function watchRelated(toggle, filter) {
     "yt-chip-cloud-chip-renderer", "yt-chip-view-model", "chip-view-model",
     ".ytChipViewModelHost", ".ytChipShapeChip", "[role=tab]", "[role=option]"
   ].join(",");
-  let video, root, bar, frame, expanded;
-  const button = makeButton("toggle", "", () => show(!expanded));
-  const none = makeButton("none", "None", () => show(false));
+  let video, root, bar, frame, open, noneSelected;
+  const button = makeButton("toggle", "", () => {
+    open = !open;
+    if (!open && filter) noneSelected = true;
+    render();
+  });
+  const none = makeButton("none", "None", () => selectNone(true));
   button.setAttribute("aria-controls", "related");
 
   function makeButton(name, label, click) {
@@ -42,23 +45,23 @@ function watchRelated(toggle, filter) {
     return node;
   }
 
-  function show(value) {
-    expanded = value;
+  function selectNone(selected) {
+    noneSelected = selected;
     render();
   }
 
   function render() {
-    // Without a native row, a filter-only setup has no way to reopen the list.
-    const collapsed = !expanded && Boolean(toggle || bar);
-    root.classList.toggle("ytrc-collapsed", collapsed);
-    const label = collapsed ? "Show related videos" : "Hide related videos";
+    // Leave results accessible if YouTube provides no native filter row.
+    root.classList.toggle("ytrc-closed", !open);
+    root.classList.toggle("ytrc-collapsed", Boolean(bar && noneSelected));
+    const label = open ? "Hide related videos" : "Show related videos";
     if (button.textContent !== label) button.textContent = label;
-    button.setAttribute("aria-expanded", String(!collapsed));
-    none.setAttribute("aria-pressed", String(collapsed));
+    button.setAttribute("aria-expanded", String(open));
+    none.setAttribute("aria-pressed", String(noneSelected));
   }
 
   function nativeClick(event) {
-    if (!none.contains(event.target) && event.target.closest(chips)) show(true);
+    if (!none.contains(event.target) && event.target.closest(chips)) selectNone(false);
   }
 
   function setBar(next) {
@@ -71,7 +74,7 @@ function watchRelated(toggle, filter) {
   }
 
   function detach() {
-    root?.classList.remove("ytrc-collapsed");
+    root?.classList.remove("ytrc-closed", "ytrc-collapsed");
     setBar(null);
     button.remove();
     none.remove();
@@ -97,7 +100,8 @@ function watchRelated(toggle, filter) {
     const changed = video !== next;
     if (changed) {
       video = next;
-      expanded = (filter || toggle).initial === "expanded";
+      open = !toggle || toggle.initial === "expanded";
+      noneSelected = Boolean(filter && (!open || filter.initial === "collapsed"));
     }
     const active = next && [...document.querySelectorAll("ytd-watch-flexy #related")]
       .find(node => node.offsetWidth && !node.closest("[hidden]"));
