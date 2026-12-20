@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ttweaks",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "Small, configurable tweaks for your favorite websites.",
   "permissions": ["storage"],
   "action": {

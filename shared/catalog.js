@@ -7,15 +7,15 @@ const ttweaks = {
       description: "Show or hide recommendations on watch pages.",
       enabled: true,
       settings: {
-        initial: {
-          label: "When opening a video",
-          default: "collapsed",
-          choices: { collapsed: "Start collapsed", expanded: "Start expanded" }
-        },
         mode: {
           label: "Mode",
           default: "toggle",
           choices: { toggle: "Toggle", pill: "Pill", both: "Both" }
+        },
+        initial: {
+          label: "When opening a video",
+          default: "collapsed",
+          choices: { collapsed: "Start collapsed", expanded: "Start expanded" }
         }
       }
     }
