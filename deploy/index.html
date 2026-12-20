@@ -15,9 +15,11 @@ section p{margin:14px 0}
 .soon{font-size:16px;margin:16px 0 36px}
 @media(max-width:740px){.intro{padding:36px 0}h1{font-size:clamp(32px,9.5vw,56px)}}
 .intro .compat{font-size:15px;margin:18px 0 0}
+.speed-demo{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:6px}
+.speed-demo output{font-variant-numeric:tabular-nums}
 </style>
 <main>
-<header><strong>ttweaks</strong><small>EXTENSION / v1.0.9</small></header>
+<header><strong>ttweaks</strong><small>EXTENSION / v1.1.0</small></header>
 <div class="intro">
 <h1>Tweaks for<br>your favorite sites.</h1>
 <p>One browser extension, a growing collection of tweaks. Pick the ones you want and adjust each one from the toolbar.</p>
@@ -32,6 +34,16 @@ section p{margin:14px 0}
 <button id="toggle" aria-expanded="false" aria-controls="related">Show related videos ⌄</button>
 <div hidden id="related">▶　A walk through the forest<br>▶　Morning by the lake</div></article></aside>
 </section>
+<section>
+<div><strong>All sites</strong>
+<h3>Video Speed Controller</h3>
+<p>Press A or D to change speed, S for 1.8×, or E to reset. Step through video with comma and period. On YouTube, pause first to use its native frame controls.</p>
+<p>Open Controller settings from the toolbar to customize shortcuts, audio support, site rules and appearance.</p></div>
+<aside aria-label="Try changing the playback speed"><article>
+<figure><output id="speed" aria-label="Playback speed">1.00×</output></figure>
+<div class="speed-demo"><button data-step="-1">−0.1</button><button data-step="0">Reset</button><button data-step="1">+0.1</button></div>
+</article></aside>
+</section>
 <p class="soon">More tweaks coming soon.</p>
 <h2>Installation</h2>
 <details open><summary>Direct CRX install · ungoogled-chromium, Helium and compatible browsers</summary>
@@ -43,10 +55,20 @@ If the flag is missing or the file just downloads, use the ZIP method below.</de
 <ol><li><a href="/ttweaks.zip" download>Download the ZIP</a> and extract it to a folder you’ll keep.</li>
 <li>Open your browser’s Extensions page and enable <b>Developer mode</b>.</li>
 <li>Choose <b>Load unpacked</b> and select the folder containing manifest.json.</li></ol></details>
-<footer>Reload open YouTube tabs after installation.<span>Updates are manual.</span></footer>
+<details><summary>Site access and local videos</summary>
+The controller needs site access to find web players and embedded videos. Enable file access separately in your extension manager for local videos. Reload open tabs after installation. Settings are stored in your browser.</details>
+<footer>Reload open tabs after installation.<span>Updates are manual.</span></footer>
 </main>
 <script>
 const toggle=document.querySelector('#toggle'), related=document.querySelector('#related');
+let tenths=10;
+for(const button of document.querySelectorAll('[data-step]')){
+ button.onclick=()=>{
+  const step=Number(button.dataset.step);
+  tenths=step?Math.max(1,Math.min(160,tenths+step)):10;
+  document.querySelector('#speed').value=(tenths/10).toFixed(2)+'×';
+ };
+}
 toggle.onclick=()=>{
  related.hidden=!related.hidden;
  toggle.setAttribute('aria-expanded',String(!related.hidden));

@@ -18,6 +18,13 @@ const ttweaks = {
           choices: { collapsed: "Start collapsed", expanded: "Start expanded" }
         }
       }
+    },
+    videospeed: {
+      site: "All sites",
+      title: "Video Speed Controller",
+      description: "Control video and audio playback with shortcuts and an on-screen speed indicator.",
+      enabled: true,
+      page: "videospeed/index.html"
     }
   },
 
@@ -31,8 +38,11 @@ const ttweaks = {
   },
 
   // Subscribe before reading so a change during startup cannot be lost.
-  observe(id, render) {
+  observe(id, render, extraDefaults = {}) {
     const defaults = this.defaults(id);
+    for (const [name, value] of Object.entries(extraDefaults)) {
+      defaults[id + "." + name] = value;
+    }
     const values = {};
     let ready = false;
     const update = () => {
@@ -54,7 +64,8 @@ const ttweaks = {
       }
       if (ready && changed) update();
     });
-    return this.storage.local.get({ ...defaults, "youtube.none.enabled": false }).then(async saved => {
+    const keys = id === "youtube.related" ? { ...defaults, "youtube.none.enabled": false } : defaults;
+    return this.storage.local.get(keys).then(async saved => {
       // Fold the former independent None switch into the shared control.
       if (id === "youtube.related" && saved["youtube.none.enabled"]) {
         const migrated = {
@@ -65,7 +76,9 @@ const ttweaks = {
         await this.storage.local.set(migrated);
         Object.assign(saved, migrated);
       }
-      for (const key of Object.keys(defaults)) values[key] ??= saved[key];
+      for (const key of Object.keys(defaults)) {
+        if (!Object.hasOwn(values, key)) values[key] = saved[key];
+      }
       ready = true;
       update();
     });

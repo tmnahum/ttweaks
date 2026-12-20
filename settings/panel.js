@@ -16,12 +16,19 @@ function addTweak(id, tweak) {
   }
 
   const card = element(sites.get(tweak.site), "article");
+  card.dataset.tweak = id;
   const title = element(card, "label", tweak.title);
   const toggle = element(title, "input");
   toggle.type = "checkbox";
   toggle.setAttribute("role", "switch");
   toggle.disabled = true;
   element(card, "p", tweak.description);
+  if (tweak.page) {
+    const link = element(card, "a", "Controller settings");
+    link.href = tweak.page;
+    link.target = "_blank";
+    link.rel = "noopener";
+  }
 
   const controls = { enabled: toggle };
   for (const [name, field] of Object.entries(tweak.settings ?? {})) {

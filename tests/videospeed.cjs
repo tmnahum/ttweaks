@@ -1,0 +1,471 @@
+// Run from the extension root with playwright-core, CHROME_PATH and FFmpeg.
+// All players, including those at YouTube URLs, are offline test fixtures.
+const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
+const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
+const { tmpdir } = require("node:os");
+const { join } = require("node:path");
+const { pathToFileURL } = require("node:url");
+const { chromium } = require("playwright-core");
+
+const root = process.cwd();
+const id = require("node:crypto").createHash("sha256").update(root).digest("hex")
+  .slice(0, 32).replace(/./g, digit => String.fromCharCode(97 + parseInt(digit, 16)));
+const settingsURL = "chrome-extension://" + id + "/settings/";
+
+function clip(folder, name) {
+  const path = join(folder, name + ".webm");
+  const filter = {
+    variable: "select='eq(mod(n,24),0)+eq(mod(n,24),2)+eq(mod(n,24),16)+eq(mod(n,24),17)+eq(mod(n,24),19)'",
+    burst: "select='eq(n,0)+gte(n,78)'"
+  }[name];
+  execFileSync(process.env.FFMPEG || "ffmpeg", [
+    "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=160x96:rate=" + (filter ? 120 : name),
+    ...(filter ? ["-filter:v", filter, "-vsync", "vfr"] : []),
+    "-t", name === "30" ? "13" : "2", "-c:v", "libvpx", "-threads", "2", "-speed", "6", "-g", "8", path
+  ]);
+  return readFileSync(path);
+}
+
+function player(url) {
+  const name = url.searchParams.get("clip") || "30";
+  const src = (url.searchParams.get("cdn") ? "https://cdn.test" : "") + "/" + name + ".webm";
+  return `<!doctype html>
+    <style>body{margin:0} .player{position:relative}</style>
+    <div class="player html5-video-player"><div class="html5-video-container">
+      <video muted controls preload="auto" width="480" src="${src}">
+    </video></div></div>
+    <input><div id="editor"></div>
+    <script>
+      const video = document.querySelector("video");
+      const editor = document.querySelector("#editor").attachShadow({mode: "open"});
+      editor.innerHTML = "<textarea></textarea>";
+      window.moves = 0;
+      video.addEventListener("seeking", () => { window.moves++; window.movedAt = performance.now() });
+      function frame(_, metadata) {
+        window.pts = metadata.mediaTime;
+        video.requestVideoFrameCallback(frame);
+      }
+      video.requestVideoFrameCallback(frame);
+    </script>`;
+}
+
+async function test(browser, folder) {
+  const clips = new Map();
+  const errors = [];
+  browser.setDefaultTimeout(6000);
+  browser.on("page", page => page.on("pageerror", error => errors.push(error.message)));
+  await browser.route(/^https?:/, route => {
+    const url = new URL(route.request().url());
+    const match = url.pathname.match(/^\/(30|60|120|variable|burst)\.webm$/);
+    if (!match) return route.fulfill({ contentType: "text/html", body: player(url) });
+    const name = match[1];
+    if (!clips.has(name)) clips.set(name, clip(folder, name));
+    const body = clips.get(name);
+    const start = parseInt(route.request().headers().range?.split("=")[1], 10) || 0;
+    return route.fulfill({
+      status: 206,
+      contentType: "video/webm",
+      body: body.subarray(start),
+      headers: { "Accept-Ranges": "bytes", "Content-Range": `bytes ${start}-${body.length - 1}/${body.length}` }
+    });
+  });
+
+  const popup = await browser.newPage();
+  await popup.goto(settingsURL + "index.html?popup");
+  const switcher = popup.locator('[data-tweak="videospeed"] input');
+  await popup.locator(".speeds button").first().waitFor();
+  assert(await switcher.isChecked());
+  const opened = browser.waitForEvent("page");
+  await popup.getByText("Controller settings").click();
+  const options = await opened;
+  await options.waitForURL(settingsURL + "videospeed/index.html");
+  await options.locator(".customKey").first().waitFor();
+  const save = async () => {
+    await options.locator("#save").click();
+    await options.getByText("Saved", { exact: true }).waitFor();
+  };
+  const menu = async action => {
+    await options.locator("#split-toggle").click();
+    await options.locator("#" + action).click();
+  };
+  const exportProfile = async () => {
+    const file = options.waitForEvent("download");
+    await menu("export");
+    return JSON.parse(readFileSync(await (await file).path(), "utf8"));
+  };
+  const defaults = await exportProfile();
+  assert.deepEqual(defaults.keyBindings.map(({ action, code, value }) => [action, code, value]), [
+    ["slower", "KeyA", 0.1], ["faster", "KeyD", 0.1], ["rewind", "KeyZ", 10], ["advance", "KeyX", 10],
+    ["reset", "KeyE", 1], ["fast", "KeyS", 1.8], ["display", "KeyW", 0], ["mark", "KeyQ", 0],
+    ["jump", "KeyR", 0], ["previousFrame", "Comma", 0], ["nextFrame", "Period", 0],
+    ["pause", "Backslash", 0], ["pause", "Backquote", 0]
+  ]);
+  assert.deepEqual(defaults.siteRules.map(rule => [rule.pattern, rule.enabled]),
+    [["imgur.com", true], ["teams.microsoft.com", false], ["meet.google.com", false]]);
+  assert.equal(defaults.audioBoolean, true);
+  assert.equal(defaults.rememberSpeed, false);
+  assert.equal(defaults.exclusiveKeys, false);
+  assert.equal(defaults.controllerButtonSize, 14);
+  assert.equal(defaults.controllerOpacity, 0.3);
+  const original = structuredClone(defaults);
+  Object.assign(original.keyBindings[9], { action: "rewind", value: 0.01 });
+  Object.assign(original.keyBindings[10], { action: "advance", value: 0.01 });
+  const upload = profile => options.locator("#importFile").setInputFiles({
+    name: "videospeed-settings.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(profile))
+  });
+  await options.evaluate(() => chrome.storage.local.set({ "youtube.related.mode": "both" }));
+  await upload(original);
+  await options.getByText("Settings imported").waitFor();
+  assert.deepEqual(await exportProfile(), defaults);
+  await upload({ keyBindings: [{ action: "invalid" }] });
+  await options.locator("#status.error").waitFor();
+  assert.deepEqual(await exportProfile(), defaults);
+  console.log("Profile, separate settings tab and import/export passed");
+
+  const page = await browser.newPage();
+  const media = page.locator("video").first();
+  const controller = page.locator(".player vsc-controller");
+  const indicator = controller.locator(".draggable");
+  const press = key => page.keyboard.press(key);
+  const visit = async (path = "player.test/", enabled = true) => {
+    await page.bringToFront();
+    await page.goto("https://" + path);
+    await page.waitForFunction(() => document.querySelector("video").readyState >= 2);
+    if (enabled) await indicator.waitFor({ state: "attached" });
+  };
+  const time = () => media.evaluate(video => video.currentTime);
+  const speed = () => media.evaluate(video => video.playbackRate);
+  const idle = async () => page.waitForFunction(() => !document.querySelector("video").seeking);
+  const seek = async seconds => {
+    await media.evaluate((video, position) => { video.currentTime = position; }, seconds);
+    await idle();
+  };
+  const expectSpeed = async rate => {
+    await page.waitForFunction(value => document.querySelector("video").playbackRate === value, rate);
+    assert.equal(await indicator.textContent(), rate.toFixed(2));
+  };
+  await visit();
+  for (const [key, rate] of [["d", 1.1], ["a", 1], ["s", 1.8], ["e", 1], ["e", 1.8]]) {
+    await press(key);
+    await expectSpeed(rate);
+  }
+  for (const [label, rate] of [["1.5×", 1.5], ["+0.1", 1.6], ["−0.1", 1.5], ["1.8×", 1.8]]) {
+    // A real action popup does not take the active tab away from the player.
+    await popup.getByRole("button", { name: label, exact: true }).evaluate(button => button.click());
+    await expectSpeed(rate);
+  }
+  await press("w");
+  await indicator.waitFor({ state: "hidden" });
+  await press("w");
+  await indicator.waitFor();
+  await indicator.hover();
+  await controller.locator('button[data-action="faster"]').click();
+  await expectSpeed(1.9);
+  await indicator.dblclick();
+  await expectSpeed(1);
+  await press("Backslash");
+  await page.waitForFunction(() => !document.querySelector("video").paused);
+  await press("Backquote");
+  assert(await media.evaluate(video => video.paused));
+  await seek(1.25);
+  await press("q");
+  await press("x");
+  await idle();
+  assert.equal(await time(), 11.25);
+  await press("z");
+  await idle();
+  assert.equal(await time(), 1.25);
+  await seek(3);
+  const box = await indicator.boundingBox();
+  await page.mouse.move(box.x + 10, box.y + 7);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 60, box.y + 40);
+  await page.mouse.up();
+  assert.equal((await indicator.boundingBox()).x, box.x + 50);
+
+  await options.bringToFront();
+  await options.locator("#add").click();
+  await options.locator(".customDo").last().selectOption("muted");
+  await options.locator(".customKey").last().press("Control+Shift+V");
+  await options.locator("#add").click();
+  await options.locator(".customDo").last().selectOption("faster");
+  const wheel = options.locator(".customKey").last();
+  await wheel.focus();
+  await wheel.dispatchEvent("wheel", { deltaY: -120 });
+  await options.locator("#tab-advanced").click();
+  await options.locator("#controllerOpacity").fill("0.6");
+  await options.locator("#controllerButtonSize").fill("18");
+  await options.locator("#controllerCSS").fill("vsc-controller { top: 12px !important; }");
+  await save();
+  await page.bringToFront();
+  await page.waitForFunction(() => getComputedStyle(document.querySelector("vsc-controller")).top === "12px");
+  assert.equal((await indicator.boundingBox()).x, box.x + 50);
+  assert.equal(await indicator.evaluate(node => getComputedStyle(node).fontSize), "18px");
+  assert.equal(await controller.locator("#controller").evaluate(node => node.style.opacity), "0.6");
+  await press("r");
+  await idle();
+  assert.equal(await time(), 1.25);
+  await press("Control+Shift+V");
+  assert.equal(await media.evaluate(video => video.muted), false);
+  await indicator.hover();
+  await page.waitForTimeout(350);
+  await page.mouse.wheel(0, -120);
+  await expectSpeed(1.1);
+  console.log("Toolbar, playback, markers, wheel, modifiers, drag and live editing passed");
+
+  await options.bringToFront();
+  await menu("restore");
+  await options.getByText("Defaults restored").waitFor();
+  assert.deepEqual(await exportProfile(), defaults);
+  assert.equal(await options.evaluate(async () => (await chrome.storage.local.get())["youtube.related.mode"]), "both");
+  await page.bringToFront();
+  await page.evaluate(() => {
+    const audio = document.createElement("audio");
+    audio.controls = true;
+    audio.src = "/30.webm";
+    const container = document.createElement("div");
+    container.id = "audio";
+    container.append(audio);
+    document.body.append(container);
+  });
+  const audio = page.locator("#audio vsc-controller");
+  await audio.waitFor({ state: "attached" });
+  await press("d");
+  assert.equal(await page.locator("audio").evaluate(audio => audio.playbackRate), 1.2);
+  await options.bringToFront();
+  await options.locator("#tab-settings").click();
+  await options.locator("#audioBoolean").uncheck();
+  await options.locator("#rememberSpeed").check();
+  await save();
+  await page.bringToFront();
+  await audio.waitFor({ state: "detached" });
+  await press("d");
+  await expectSpeed(1.3);
+  await options.waitForFunction(async () => (await chrome.storage.local.get())["videospeed.lastSpeed"] === 1.3);
+  await visit("other.test/");
+  await expectSpeed(1.3);
+  await popup.bringToFront();
+  await switcher.uncheck();
+  await page.bringToFront();
+  await controller.waitFor({ state: "detached" });
+  await press("d");
+  await press(".");
+  await page.waitForTimeout(100);
+  assert.equal(await speed(), 1.3);
+  assert.equal(await time(), 0);
+  assert.equal(await page.evaluate(() => document.adoptedStyleSheets.length), 0);
+  await options.bringToFront();
+  await options.locator("#enabled").check();
+  await options.locator("#tab-advanced").click();
+  await options.locator("#add-site-rule").click();
+  await options.locator(".rulePattern").last().fill("other.test");
+  await options.locator(".ruleSpeed").last().fill("1.75");
+  await save();
+  await page.bringToFront();
+  await expectSpeed(1.75);
+  await visit("i.imgur.com/");
+  await expectSpeed(1.3);
+  for (const host of ["meet.google.com", "teams.microsoft.com"]) {
+    await visit(host, false);
+    await page.waitForTimeout(180);
+    await press("d");
+    assert.equal(await controller.count(), 0);
+    assert.equal(await speed(), 1);
+  }
+  const embed = async () => {
+    await page.evaluate(() => {
+      const frame = document.createElement("iframe");
+      frame.src = "https://embedded.test/";
+      document.body.append(frame);
+    });
+    const frame = page.frameLocator("iframe");
+    await frame.locator("video").waitFor();
+    return frame;
+  };
+  const disabledEmbed = await embed();
+  await page.waitForTimeout(200);
+  assert.equal(await disabledEmbed.locator("vsc-controller").count(), 0);
+  console.log("Audio, reset isolation, live toggle, site rules and remembered speed passed");
+
+  await options.bringToFront();
+  await menu("restore");
+  await options.getByText("Defaults restored").waitFor();
+
+  await visit();
+  await page.evaluate(() => {
+    const host = document.createElement("test-player");
+    window.playerRoot = host.attachShadow({ mode: "open" });
+    window.playerRoot.innerHTML = '<div><video controls preload="auto" src="/30.webm"></video></div>';
+    document.body.append(host);
+  });
+  const nested = page.locator("test-player vsc-controller");
+  await nested.locator(".draggable").waitFor();
+  assert.equal(await nested.evaluate(node => getComputedStyle(node).position), "absolute");
+  await press("d");
+  assert.equal(await page.locator("test-player video").evaluate(video => video.playbackRate), 1.1);
+  await page.locator("test-player").evaluate(node => node.remove());
+  await page.waitForFunction(() => !window.playerRoot.querySelector("vsc-controller"));
+  assert.equal(await page.evaluate(() => window.playerRoot.adoptedStyleSheets.length), 0);
+  const frame = await embed();
+  await frame.locator("vsc-controller .draggable").waitFor();
+  await popup.getByRole("button", { name: "1.5×", exact: true }).evaluate(button => button.click());
+  await expectSpeed(1.5);
+  assert.equal(await frame.locator("video").evaluate(video => video.playbackRate), 1.5);
+  console.log("Dynamic media, shadow roots and embedded players passed");
+
+  if (await options.evaluate(() => chrome.extension.isAllowedFileSchemeAccess())) {
+    const file = join(folder, "local.html");
+    writeFileSync(file, '<div class="player"><video controls src="30.webm"></video></div>');
+    await page.goto(pathToFileURL(file).href);
+    await indicator.waitFor();
+    await press("d");
+    await expectSpeed(1.1);
+    console.log("Local file playback passed");
+  } else {
+    console.log("The browser has file access disabled for unpacked extensions");
+  }
+
+  // Compare the decoded presentation timestamp, not the requested seek time.
+  const stepped = async (keys, milliseconds) => {
+    for (const key of keys) await press(key);
+    try {
+      await page.waitForFunction(ms => {
+        const video = document.querySelector("video");
+        return !video.seeking && performance.now() - window.movedAt > 75 &&
+          Math.round(window.pts * 1000) === ms;
+      }, milliseconds);
+    } catch (error) {
+      console.error({ keys, milliseconds, actual: await page.evaluate(() => [window.pts, video.currentTime]) });
+      throw error;
+    }
+  };
+  for (const [name, pts] of [
+    ["30", [0, 33, 67, 100, 133, 167, 200, 233, 267, 300]],
+    ["60", [0, 17, 33, 50, 67, 83, 100, 117, 133, 150]],
+    ["120", [0, 8, 17, 25, 33, 42, 50, 58, 67, 75]],
+    ["variable", [0, 17, 133, 142, 158, 200, 217, 333, 342, 358]],
+    ["variable&cdn=1", [0, 17, 133, 142, 158, 200, 217, 333, 342, 358]],
+    ["burst&cdn=1", [0, 650, 658, 667, 675, 683, 692, 700, 708, 717]]
+  ]) {
+    await visit("player.test/?clip=" + name);
+    await press("s");
+    await stepped(".", pts[1]);
+    await stepped(".", pts[2]);
+    await stepped(".......", pts[9]);
+    await stepped(",", pts[8]);
+    await stepped(",,,,,,,,", pts[0]);
+    await press(",");
+    await page.waitForTimeout(70);
+    assert.equal(Math.round(1000 * await time()), 0);
+    assert.equal(await speed(), 1.8);
+    assert(await media.evaluate(video => video.paused));
+    console.log("Frame stepping passed for " + name);
+  }
+
+  await visit();
+  await seek(1.234);
+  await stepped(".", 1267);
+  await stepped(",", 1233);
+  await stepped(",", 1200);
+  for (const target of ["input", "textarea"]) {
+    await page.locator(target).focus();
+    await press(".");
+    await press("d");
+    await page.waitForTimeout(70);
+    assert.equal(await speed(), 1);
+    assert.equal(await page.evaluate(() => window.pts), 1.2);
+    await page.locator(target).blur();
+  }
+  await page.evaluate(() => {
+    document.addEventListener("keydown", event => {
+      if (event.code === "Period") event.preventDefault();
+      if (event.code === "Comma") video.currentTime = 0.5;
+    });
+  });
+  await press(".");
+  await page.waitForTimeout(100);
+  assert.equal(await page.evaluate(() => window.pts), 1.2);
+  await press(",");
+  await page.waitForTimeout(130);
+  assert.equal(await time(), 0.5);
+  await visit();
+  await press("Backslash");
+  await page.waitForFunction(() => video.currentTime > 0.1);
+  await press(".");
+  await page.waitForFunction(() => video.paused && window.moves > 0 && !video.seeking);
+  const overlayHeight = () => page.evaluate(() => {
+    const wrapper = document.createElement("div");
+    wrapper.innerHTML = '<div class="video-wrapper"></div><div class="target">Example</div>';
+    document.body.append(wrapper);
+    return wrapper.lastChild.offsetHeight;
+  });
+  assert(await overlayHeight() > 0);
+  await visit("player.vimeo.com/");
+  assert.equal(await overlayHeight(), 0);
+  await visit("www.netflix.com/watch/one", false);
+  await page.locator("vsc-controller .draggable").waitFor();
+  await page.evaluate(() => {
+    window.seeks = [];
+    const videoPlayer = {
+      getAllPlayerSessionIds: () => ["player"],
+      getCurrentTimeBySessionId: () => 20000,
+      getVideoPlayerBySessionId: () => ({ seek: value => window.seeks.push(value) })
+    };
+    window.netflix = { appContext: { state: { playerApp: { getAPI: () => ({ videoPlayer }) } } } };
+    window.postMessage({ action: "videospeed-seek", seekMs: 1000 }, location.origin);
+  });
+  await press("x");
+  await press("z");
+  await page.waitForFunction(() => window.seeks.length >= 2);
+  assert.deepEqual(await page.evaluate(() => window.seeks), [30000, 10000]);
+  console.log("Pause before stepping, scoped site styles and Netflix seek adapter passed");
+  await options.bringToFront();
+  await options.locator("#tab-settings").click();
+  await options.locator("#exclusiveKeys").check();
+  await save();
+  for (const address of ["www.youtube.com/watch?v=one", "www.youtube-nocookie.com/embed/one"]) {
+    await visit(address);
+    await page.evaluate(() => {
+      window.keys = [];
+      document.addEventListener("keydown", event => {
+        if (!["Comma", "Period"].includes(event.code)) return;
+        window.keys.push([event.code, event.defaultPrevented]);
+        if (!event.shiftKey) video.currentTime += event.code === "Period" ? 1 / 30 : -1 / 30;
+      });
+    });
+    await press(".");
+    await page.waitForTimeout(140);
+    assert(Math.abs(await time() - 1 / 30) < 0.000002);
+    assert.equal(await page.evaluate(() => window.moves), 1);
+    await press(",");
+    await press("Shift+Period");
+    await press("Shift+Comma");
+    await page.waitForTimeout(140);
+    assert.equal(await time(), 0);
+    assert.deepEqual(await page.evaluate(() => window.keys), [
+      ["Period", false], ["Comma", false], ["Period", false], ["Comma", false]
+    ]);
+    await press("d");
+    await expectSpeed(1.1);
+  }
+  assert.deepEqual(errors, []);
+  console.log("Typing, native player handlers and YouTube shortcuts passed");
+}
+
+async function run() {
+  const folder = mkdtempSync(join(tmpdir(), "ttweaks-test-"));
+  const browser = await chromium.launchPersistentContext("", {
+    executablePath: process.env.CHROME_PATH,
+    channel: "chromium",
+    args: ["--disable-extensions-except=" + root, "--load-extension=" + root],
+    ignoreDefaultArgs: ["--disable-extensions"]
+  });
+  try {
+    await test(browser, folder);
+  } finally {
+    await browser.close();
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+run().catch(error => { console.error(error); process.exitCode = 1; });

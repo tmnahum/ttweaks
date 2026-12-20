@@ -47,7 +47,7 @@ async function test() {
     await page.locator("ytd-watch-flexy").evaluate(node => node.hidden = false);
     await button.waitFor();
     await settings.goto("chrome-extension://" + id + "/settings/index.html");
-    const enabled = settings.getByRole("switch");
+    const enabled = settings.getByRole("switch", { name: "Collapse related videos", exact: true });
     const initial = settings.getByLabel("When opening a video");
     const mode = settings.getByLabel("Mode");
     assert.equal(await enabled.count(), 1);

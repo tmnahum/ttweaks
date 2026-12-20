@@ -17,6 +17,45 @@ Choose Start collapsed (the default) or Start expanded for each new video.
   closes the sidebar and selects None. Starting expanded opens the sidebar
   with recommendations visible. Reopening preserves your filter selection.
 
+**All sites · Video Speed Controller** adds a draggable speed indicator to
+HTML5 video and audio players. Hover for seek and speed buttons, double-click
+to reset, or choose a speed from the ttweaks toolbar popup. The switch is on
+by default. Turning it off removes the controls and shortcuts from open tabs.
+
+Open **Controller settings** in its own tab to edit keyboard and wheel
+shortcuts, audio support, remembered speed, startup visibility and exclusive
+shortcuts. **Advanced** includes site rules, appearance, custom CSS and log
+level. Use the menu beside **Save** to import or export JSON, or restore
+the bundled profile. These actions only affect the controller.
+
+| Keys | Default behavior |
+| --- | --- |
+| A / D | Slow down / speed up by 0.1× |
+| Z / X | Go back / forward 10 seconds |
+| E / S | Toggle normal speed (1×) / preferred speed (1.8×) |
+| W | Show or hide the controller |
+| Q / R | Set a marker / jump to the marker |
+| Comma / period | Previous / next video frame |
+| Backslash or backquote | Pause or resume |
+
+Frame stepping pauses playback. On YouTube and its embeds, pause first and
+use the [native shortcuts](https://support.google.com/youtube/answer/7631406).
+The controller leaves those keys alone even when exclusive shortcuts are on.
+On other sites, it checks for a handled key or a player seek before stepping.
+The original profile’s 0.01-second comma and period bindings convert to frame
+actions on import. Other rewind and advance actions keep their seconds.
+
+The controller uses decoded frame times where available. When the browser
+only reports the requested seek time, it compares frames locally during the
+step or uses timing measured during playback. Frame images are never saved or
+sent. Identical frames, protected or cross-origin media that hide timing,
+and unseekable streams can limit frame stepping.
+
+The controller runs on HTTP and HTTPS pages and in embedded players. Allow
+access to sites in the extension manager and grant file access separately
+to control local videos. The bundled profile enables Imgur and disables
+Google Meet and Microsoft Teams. Settings stay in this browser profile.
+
 ## Install for development
 
 - Chrome or Chromium — enable Developer mode at `chrome://extensions`, choose
@@ -27,13 +66,29 @@ Choose Start collapsed (the default) or Start expanded for each new video.
 Run `./package.sh` to create `ttweaks.zip`. Firefox requires signing for regular
 permanent installation.
 
+## Controller source and tests
+
+The player engine and site handlers come from Ilya Grigorik’s
+[Video Speed Controller](https://github.com/igrigorik/videospeed/tree/f829a1a9e2ab403cd14d7e02e4a75cada3f4e843)
+under the [MIT License](tweaks/videospeed/vendor/LICENSE). The unminified
+modules are checked in. Run `./tools/vendor-videospeed.sh` to reproduce them
+from the pinned source archive with curl, Node.js and npm. No network access
+or build step is required to run the extension.
+
+With `playwright-core` available to Node.js and `CHROME_PATH` set to a
+Chromium binary that supports unpacked extensions, run `node tests/youtube.cjs`
+and `node tests/videospeed.cjs`. The latter uses FFmpeg with libvpx to create
+temporary fixed-rate and variable-rate videos. Set `FFMPEG` if the executable
+is outside your PATH. The tests use local fixtures and temporary profiles.
+
 ## Add a tweak
 
 1. Add an entry to `shared/catalog.js` with a stable ID, site, title,
    description and enabled default. The panel automatically groups by site.
    Optional settings take a label and a default. Boolean defaults create
    checkboxes, strings create text fields, and a choices map creates a dropdown.
-   Reserve the name `enabled` for the main switch.
+   Reserve the name `enabled` for the main switch. Set `page` to a path
+   relative to `settings/` to link to a dedicated settings page.
 2. Create a script under `tweaks/<site>/`. For example, a tweak with a
    boolean `compact` setting could use the following lifecycle.
 
@@ -49,7 +104,7 @@ permanent installation.
    Disconnect observers, cancel pending work and remove any UI or listeners.
    Scope CSS to tweak-owned classes because stylesheets stay loaded.
 3. Add the script and optional CSS to the site's content script entry in
-   `manifest.json`. For a new site, use only its required URL patterns and load
-   `shared/catalog.js` and `shared/runtime.js` before the site scripts.
+   `manifest.json`. Use only the required URL patterns. The shared catalog
+   and runtime already load at document start.
 4. Reload the extension and target tabs. Check toggling, navigation, settings
    persistence and restoration of the original page.

@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Video Speed Controller · ttweaks</title>
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="options.css">
+  <script defer src="../../shared/catalog.js"></script>
+  <script defer src="../../tweaks/videospeed/profile.js"></script>
+  <script defer src="../../tweaks/videospeed/vendor/common.js"></script>
+  <script defer src="options.js"></script>
+</head>
+<body>
+  <header>
+    <div>
+      <a href="../index.html">← ttweaks</a>
+      <h1>Video Speed Controller</h1>
+    </div>
+    <label class="power">Enabled <input id="enabled" type="checkbox" role="switch" disabled></label>
+  </header>
+  <div class="toolbar">
+    <nav aria-label="Controller options">
+      <button id="tab-settings" aria-controls="panel-settings" aria-current="page">Settings</button>
+      <button id="tab-advanced" aria-controls="panel-advanced">Advanced</button>
+      <button id="tab-faq" aria-controls="panel-faq">FAQ</button>
+    </nav>
+    <div class="actions">
+      <span id="status" role="status"></span>
+      <button id="save" disabled>Save</button>
+      <button id="split-toggle" aria-controls="split-menu" aria-label="More actions" aria-expanded="false">▾</button>
+      <div id="split-menu" hidden>
+        <button id="import">Import</button>
+        <button id="export">Export</button>
+        <button id="restore">Reset to defaults</button>
+      </div>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
+    </div>
+  </div>
+  <main>
+    <div id="panel-settings" class="columns">
+      <section>
+        <h2>Shortcuts</h2>
+        <p>Select a key field, then press a key combination or scroll the mouse wheel. Backspace clears a shortcut.</p>
+        <div class="binding headings"><span>Action</span><span>Key or wheel</span><span>Value</span></div>
+        <div id="shortcuts-container"></div>
+        <button id="add">+ Add New</button>
+      </section>
+      <aside>
+        <section>
+          <h2>Preferences</h2>
+          <label class="preference">
+            <input id="audioBoolean" type="checkbox">
+            <span>Audio support<small>Show controls on audio players too.</small></span>
+          </label>
+          <label class="preference">
+            <input id="rememberSpeed" type="checkbox">
+            <span>Remember playback speed<small>Use the last speed you chose for new videos across tabs and sessions.</small></span>
+          </label>
+          <label class="preference">
+            <input id="startHidden" type="checkbox">
+            <span>Hide controller by default<small>Show it briefly when you change speed or use the display shortcut to keep it visible.</small></span>
+          </label>
+          <label class="preference">
+            <input id="exclusiveKeys" type="checkbox">
+            <span>Exclusive keyboard shortcuts<small>Prevent sites from also handling controller shortcuts when possible.</small></span>
+          </label>
+        </section>
+        <section>
+          <h2>Frame stepping</h2>
+          <p>By default, <kbd>,</kbd> goes back one frame and <kbd>.</kbd> moves forward one frame. Stepping pauses playback.</p>
+          <p>On YouTube, pause first and use the player’s own frame shortcuts. <kbd>&lt;</kbd> and <kbd>&gt;</kbd> remain available for speed changes.</p>
+        </section>
+      </aside>
+    </div>
+    <div id="panel-advanced" class="columns" hidden>
+      <div>
+        <section>
+          <h2>Site rules</h2>
+          <p>Enter a domain or a regular expression such as <code>/\.edu\//i</code>. The first match wins. Leave speed blank to use your usual settings.</p>
+          <div class="site-rule headings"><span>Pattern</span><span>Disable</span><span>Speed</span></div>
+          <div id="site-rules-container"></div>
+          <button id="add-site-rule">+ Add Site Rule</button>
+        </section>
+        <section>
+          <h2><label for="controllerCSS">Custom CSS</label></h2>
+          <p>Override the default controller styles. The FAQ includes a site-specific example.</p>
+          <div class="css-editor">
+            <pre id="cssHighlight" aria-hidden="true"></pre>
+            <textarea id="controllerCSS" rows="8" spellcheck="false" wrap="off" placeholder="vsc-controller { top: 50px !important; }"></textarea>
+          </div>
+          <p id="cssValidation" role="status"></p>
+        </section>
+      </div>
+      <aside>
+        <section>
+          <h2>Appearance</h2>
+          <label class="field" for="controllerOpacity">Controller opacity
+            <input type="number" id="controllerOpacity" min="0" max="1" step="any" required>
+          </label>
+          <p>0 is transparent and 1 is opaque. The default is 0.3.</p>
+          <label class="field" for="controllerButtonSize">Controller button size
+            <input type="number" id="controllerButtonSize" min="1" step="any" required>
+          </label>
+          <p>The indicator and buttons use 14 pixels by default.</p>
+        </section>
+        <section>
+          <h2>Diagnostics</h2>
+          <label class="field" for="logLevel">Console log level
+            <select id="logLevel">
+              <option value="1">None</option>
+              <option value="2">Error</option>
+              <option value="3">Warning</option>
+              <option value="4">Info</option>
+              <option value="5">Debug</option>
+              <option value="6">Verbose</option>
+            </select>
+          </label>
+        </section>
+      </aside>
+    </div>
+    <section id="panel-faq" hidden>
+      <h2>Frequently asked questions</h2>
+      <details>
+        <summary>How do I use the on-screen controller?</summary>
+        <p>Hover over the speed to reveal the seek and speed buttons. Drag the speed to reposition it. Double-click to reset. By default, W shows or hides the controller and S toggles your preferred speed.</p>
+      </details>
+      <details>
+        <summary>How do I use a mouse wheel or avoid shortcut conflicts?</summary>
+        <p>Choose Add New, pick an action and focus its key field. Scroll one notch or press a key, with modifiers if desired. Wheel actions only work while hovering over the controller. Smooth touchpad scrolling and Ctrl + wheel for zoom stay with the browser.</p>
+        <p>Change a conflicting key, add a modifier or enable exclusive shortcuts. YouTube keeps its native comma and period frame shortcuts even in exclusive mode.</p>
+      </details>
+      <details>
+        <summary>Can I disable the controller or set a preferred speed for one site?</summary>
+        <p>In Advanced, add a site rule for a domain such as <code>example.com</code>. Check Disable to exclude the site and its embedded players, or enter a starting speed between 0.07 and 16. Rules also accept regular expressions.</p>
+      </details>
+      <details>
+        <summary>Which speed will a new video use?</summary>
+        <p>A matching site speed takes priority when you open a page. Otherwise, Remember playback speed applies your last choice across visits. With remembering off, the site chooses the starting speed. Changes carry over as new players load on the same page.</p>
+      </details>
+      <details>
+        <summary>How do I change the controller position on a particular site?</summary>
+        <p>Add a rule to Custom CSS under Advanced. This example moves the controller down on example.com.</p>
+        <pre>:root[style*='--vsc-domain: "example.com"'] vsc-controller {
+  top: 60px !important;
+}</pre>
+      </details>
+      <details>
+        <summary>Why is the indicator missing?</summary>
+        <p>Check the main switch, site rules and Hide controller by default. Reload a tab opened before installation. Audio support controls audio players. Live camera streams and looping muted previews without controls are skipped.</p>
+        <p>For local files or private windows, open your browser’s extension manager and give ttweaks access to file URLs or private browsing. Some protected or live videos cannot report individual frame times or seek.</p>
+      </details>
+      <details>
+        <summary>Can I transfer my settings?</summary>
+        <p>Open the menu next to Save to import or export a Video Speed Controller JSON file. Reset restores the ttweaks profile. Other tweaks keep their settings.</p>
+      </details>
+      <footer>Adapted from <a href="https://github.com/igrigorik/videospeed" target="_blank" rel="noopener">Video Speed Controller</a> by Ilya Grigorik under the <a href="../../tweaks/videospeed/vendor/LICENSE">MIT license</a>. <a href="https://github.com/tmnahum/ttweaks/issues" target="_blank" rel="noopener">Send feedback</a></footer>
+    </section>
+  </main>
+  <template id="binding">
+    <div class="binding">
+      <select class="customDo" aria-label="Shortcut action"></select>
+      <input type="text" class="customKey" readonly placeholder="Key or wheel">
+      <div class="amount"><input type="number" class="customValue" step="any" min="0" required><span></span></div>
+      <button class="remove" aria-label="Remove shortcut">×</button>
+    </div>
+  </template>
+  <template id="rule">
+    <div class="site-rule">
+      <input type="text" class="rulePattern" aria-label="Site pattern" placeholder="example.com">
+      <input type="checkbox" class="ruleDisabled" aria-label="Disable on this site">
+      <input type="number" class="ruleSpeed" min="0.07" max="16" step="any" placeholder="Default" aria-label="Site speed">
+      <button class="remove" aria-label="Remove site rule">×</button>
+    </div>
+  </template>
+</body>
+</html>

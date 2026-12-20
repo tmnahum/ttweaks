@@ -33,3 +33,18 @@ input[role=switch]::before { content: ""; display: block; width: 16px; height: 1
 input[role=switch]:checked { background: var(--accent); }
 input[role=switch]:checked::before { transform: translateX(16px); }
 :disabled { opacity: .55; }
+a { display: inline-block; margin-top: 6px; color: var(--accent); font-size: 13px; font-weight: 600; text-underline-offset: 3px; }
+a[target=_blank]::after { content: " ↗"; }
+.speeds { display: grid; gap: 4px; margin-top: 8px; grid-template-columns: repeat(12, 1fr); }
+.speeds[hidden] { display: none; }
+.speeds button {
+  grid-column: span 3;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  font: 13px/1.8 system-ui, sans-serif;
+  cursor: pointer;
+}
+.speeds button:nth-child(-n+3) { grid-column: span 4; font-weight: 650; color: var(--accent); }
+.speeds button:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
