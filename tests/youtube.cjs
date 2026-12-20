@@ -33,6 +33,8 @@ async function test() {
     assert(Math.abs(box.x + box.width / 2 - 208) < 1);
     await settings.goto("chrome-extension://" + id + "/settings/index.html");
     const toggles = settings.locator("article input[role=switch]");
+    assert.equal(await settings.locator("article").nth(1).locator("select").count(), 0);
+    await settings.evaluate(() => chrome.storage.local.set({ "youtube.none.initial": "expanded" }));
     await toggles.nth(1).check();
     await toggles.first().uncheck();
     await button.waitFor(hidden);
@@ -119,6 +121,9 @@ async function test() {
       assert(!await videos.isVisible());
       await button.click();
     }
+    await settings.locator("article").first().locator("select").selectOption("expanded");
+    await none.waitFor();
+    assert.equal(await none.getAttribute("aria-pressed"), "true");
     await toggles.first().uncheck();
     await button.waitFor(hidden);
     await page.getByText("All", { exact: true }).click();

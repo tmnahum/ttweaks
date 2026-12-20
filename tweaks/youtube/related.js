@@ -1,10 +1,10 @@
 // The outer button gates the entire sidebar. None gates only the results.
 {
-  let toggleOptions, filterOptions, stop;
+  let toggleOptions, filterEnabled, stop;
   function configure() {
     stop?.();
-    stop = toggleOptions || filterOptions
-      ? watchRelated(toggleOptions, filterOptions)
+    stop = toggleOptions || filterEnabled
+      ? watchRelated(toggleOptions, filterEnabled)
       : undefined;
   }
   ttweaks.observe("youtube.related", options => {
@@ -12,7 +12,7 @@
     configure();
   }).catch(console.error);
   ttweaks.observe("youtube.none", options => {
-    filterOptions = options.enabled ? options : null;
+    filterEnabled = options.enabled;
     configure();
   }).catch(console.error);
 }
@@ -100,7 +100,7 @@ function watchRelated(toggle, filter) {
     if (changed) {
       video = next;
       open = !toggle || toggle.initial === "expanded";
-      noneSelected = Boolean(filter && (!open || filter.initial === "collapsed"));
+      noneSelected = Boolean(filter);
     }
     const active = next && [...document.querySelectorAll("ytd-watch-flexy #related")]
       .find(node => node.offsetWidth && !node.closest("[hidden]"));

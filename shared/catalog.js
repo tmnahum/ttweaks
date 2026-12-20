@@ -17,15 +17,8 @@ const ttweaks = {
     "youtube.none": {
       site: "YouTube",
       title: "None filter for related videos",
-      description: "Add None before YouTube’s filters. Choose any other filter to show videos. Reopening the sidebar keeps your choice for this video.",
-      enabled: false,
-      settings: {
-        initial: {
-          label: "When starting with the sidebar open",
-          default: "collapsed",
-          choices: { collapsed: "Select None", expanded: "Show recommendations" }
-        }
-      }
+      description: "Add None before YouTube’s filters.",
+      enabled: false
     }
   },
 
