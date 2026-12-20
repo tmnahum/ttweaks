@@ -2,21 +2,35 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ttweaks — A quieter YouTube</title>
+<title>ttweaks — Small tweaks for your favorite sites</title>
 <style>
 *{box-sizing:border-box}body{background:#f6f7f1;color:#152f29;font:16px/1.55 system-ui;margin:0}main{width:min(940px,90%);margin:auto}header,footer,section,nav{display:flex;align-items:center;justify-content:space-between;gap:16px}header,footer{padding:24px 0;border-bottom:1px solid #cfd8ce}strong{font-size:24px;letter-spacing:-1px}small,footer{font:14px monospace;color:#48645a}section{padding:70px 0;gap:5%}h1{font-size:clamp(44px,6vw,72px);letter-spacing:-.065em;line-height:1;margin:0}p{max-width:420px;color:#496159;font-size:18px;margin:24px 0}nav{justify-content:flex-start;flex-wrap:wrap}a,button{color:#06654d;font:inherit;font-weight:650;cursor:pointer}nav a:first-child,button{background:#08664f;color:white;border:0;border-radius:10px;padding:14px 20px;text-decoration:none}button{font-size:14px;padding:8px 12px}aside{background:#d5eddb;border-radius:24px;padding:46px 28px;width:42%;flex:none;background-image:radial-gradient(#abcdb9 1px,transparent 1px);background-size:14px 14px}article{background:white;border-radius:14px;padding:14px;box-shadow:0 10px 28px #163b2920}figure{margin:0 0 12px;background:linear-gradient(150deg,#233c36,#0b1919);border-radius:8px;aspect-ratio:16/9;display:grid;place-items:center;color:white;font-size:34px}article button{width:100%;background:#edf1ed;color:#223831}#related{padding-top:12px;font-size:14px}details{background:white;border:1px solid #d7dfd6;border-radius:14px;margin-bottom:12px;padding:18px 24px}summary{font-weight:650;cursor:pointer}li{margin:10px 0}code{overflow-wrap:anywhere;background:#eef4ef;padding:4px}ol{padding-left:22px}footer{margin:24px 0;border:0;flex-wrap:wrap}h2{letter-spacing:-1px}@media(max-width:740px){section{display:block;padding:40px 0 10px}aside{width:100%;margin-top:32px;padding:26px}details{padding:16px}article{max-width:340px;margin:auto}}
+ .intro{padding:56px 0 40px;border-bottom:1px solid #cfd8ce}
+.intro p{max-width:560px}
+section{padding:8px 0}
+section strong{font:600 15px system-ui;color:#08664f}
+h3{font-size:clamp(24px,3vw,32px);line-height:1.2;letter-spacing:-.04em;margin:8px 0}
+section p{margin:14px 0}
+.soon{font-size:16px;margin:16px 0 36px}
+@media(max-width:740px){.intro{padding:36px 0}h1{font-size:clamp(32px,9.5vw,56px)}}
 </style>
 <main>
 <header><strong>ttweaks</strong><small>EXTENSION / v1.0.0</small></header>
-<section>
-<div><h1>A quieter<br>YouTube.</h1>
-<p>Hide related videos until you want them. Choose whether recommendations start open or closed on each watch page.</p>
+<div class="intro">
+<h1>Small tweaks for<br>your favorite sites.</h1>
+<p>One browser extension, a growing collection of tweaks. Pick the ones you want and adjust each one from the toolbar.</p>
 <nav><a href="/ttweaks.crx">Install for Helium ↓</a><a href="/ttweaks.zip" download>Download ZIP</a></nav>
 <br><small>First time on Helium? Set the flag below first.</small></div>
-<aside aria-label="Interactive example"><article><figure aria-hidden="true">▶</figure>
+<h2>Available tweaks</h2>
+<section>
+<div><strong>YouTube</strong>
+<h3>Collapse related videos</h3>
+<p>Show or hide recommendations with a button on the watch page. Choose whether they start open or closed when you play a video.</p></div>
+<aside aria-label="Try the YouTube toggle"><article><figure aria-hidden="true">▶</figure>
 <button id="toggle" aria-expanded="false" aria-controls="related">Show related videos ⌄</button>
 <div hidden id="related">▶　A walk through the forest<br>▶　Morning by the lake</div></article></aside>
 </section>
+<p class="soon">More tweaks coming soon.</p>
 <h2>Installation</h2>
 <details open><summary>Helium · Direct install</summary>
 <ol><li>Copy this address into Helium’s address bar.<br><code>helium://flags/#extension-mime-request-handling</code> <button id="copy">Copy</button></li>
