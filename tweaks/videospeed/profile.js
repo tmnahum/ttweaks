@@ -21,10 +21,10 @@ const videoSpeed = {
       { action: "display", code: "KeyW", displayKey: "w", key: 87, keyCode: 87, predefined: true, value: 0 },
       { action: "mark", code: "KeyQ", displayKey: "q", key: 81, keyCode: 81, predefined: true, value: 0 },
       { action: "jump", code: "KeyR", displayKey: "r", key: 82, keyCode: 82, predefined: true, value: 0 },
-      { action: "previousFrame", code: "Comma", displayKey: ",", key: 188, keyCode: 188, predefined: false, value: 0 },
-      { action: "nextFrame", code: "Period", displayKey: ".", key: 190, keyCode: 190, predefined: false, value: 0 },
-      { action: "pause", code: "Backslash", displayKey: "\\", key: 220, keyCode: 220, predefined: false, value: 0 },
-      { action: "pause", code: "Backquote", displayKey: "`", key: 192, keyCode: 192, predefined: false, value: 0 }
+      { action: "previousFrame", code: "Comma", displayKey: ",", key: 188, keyCode: 188, predefined: true, value: 0 },
+      { action: "nextFrame", code: "Period", displayKey: ".", key: 190, keyCode: 190, predefined: true, value: 0 },
+      { action: "pause", code: "Backslash", displayKey: "\\", key: 220, keyCode: 220, predefined: true, value: 0 },
+      { action: "pause", code: "Backquote", displayKey: "`", key: 192, keyCode: 192, predefined: true, value: 0 }
     ],
     logLevel: 3,
     siteRules: [

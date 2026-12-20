@@ -1,12 +1,12 @@
 {
   "manifest_version": 3,
   "name": "ttweaks",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Small, configurable tweaks for your favorite websites.",
   "permissions": ["storage"],
   "action": {
     "default_title": "ttweaks settings",
-    "default_popup": "settings/index.html?popup"
+    "default_popup": "settings/index.html"
   },
   "options_ui": {
     "page": "settings/index.html",

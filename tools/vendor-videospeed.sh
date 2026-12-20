@@ -14,7 +14,7 @@ tar -xzf source.tar.gz --strip-components=1
 cp LICENSE "$out/"
 
 # Keep the upstream dependency order, but let ttweaks own storage, startup,
-# popup messaging and teardown. Only Netflix needs a page-world adapter.
+# and teardown. Only Netflix needs a page-world adapter.
 cd src
 # Keep the older layout fixes from applying to similarly named elements on
 # other sites. Use the same domain markers as controller-css-defaults.js.

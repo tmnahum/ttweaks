@@ -19,14 +19,19 @@ Choose Start collapsed (the default) or Start expanded for each new video.
 
 **All sites · Video Speed Controller** adds a draggable speed indicator to
 HTML5 video and audio players. Hover for seek and speed buttons, double-click
-to reset, or choose a speed from the ttweaks toolbar popup. The switch is on
-by default. Turning it off removes the controls and shortcuts from open tabs.
+to reset, or use the keyboard shortcuts. The switch is on by default.
+Turning it off removes the controls and shortcuts from open tabs.
 
 Open **Controller settings** in its own tab to edit keyboard and wheel
 shortcuts, audio support, remembered speed, startup visibility and exclusive
 shortcuts. **Advanced** includes site rules, appearance, custom CSS and log
 level. Use the menu beside **Save** to import or export JSON, or restore
 the bundled profile. These actions only affect the controller.
+
+All 13 built-in shortcuts stay in the list. A reset arrow appears only on changed
+rows and restores the original key and value. **×** clears the key and keeps
+the value. Choose **Save** to apply the changes. Extra shortcuts added with
+**Add New** can be removed.
 
 | Keys | Default behavior |
 | --- | --- |

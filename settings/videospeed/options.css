@@ -74,20 +74,23 @@ small { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; f
 .field { margin-top: 14px; font-size: 13px; font-weight: 600; }
 .field input, .field select { width: 96px; font-weight: 400; }
 .binding, .site-rule { display: grid; align-items: center; gap: 8px; padding: 4px 0; }
-.binding { grid-template-columns: minmax(155px, 1.32fr) minmax(95px, 1fr) minmax(70px, .65fr) 28px; }
+.binding { grid-template-columns: minmax(155px, 1.32fr) minmax(95px, 1fr) minmax(70px, .65fr) 60px; }
 .site-rule { grid-template-columns: minmax(0, 1fr) 56px 92px 28px; }
 .headings { padding: 4px 0 8px; border-bottom: 1px solid var(--line); margin-bottom: 5px; }
 .headings span { font-weight: 550; font-size: 12px; }
 .customDo:disabled { appearance: none; border-color: transparent; opacity: 1; padding-left: 0; font-weight: 500; }
 .customKey { text-align: center; font-weight: 600; cursor: pointer; text-overflow: ellipsis; }
+.customKey::placeholder { color: var(--muted); font-weight: 400; opacity: 1; }
+.customKey:focus::placeholder { color: transparent; }
 .customKey:focus { background: color-mix(in srgb, var(--accent) 6%, var(--card)); }
 .amount { position: relative; }
 .amount input { padding-right: 20px; appearance: textfield; }
 .amount input::-webkit-inner-spin-button { appearance: none; }
 .amount span { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); pointer-events: none; }
-.remove { border-color: transparent; font-size: 19px; font-weight: 400; color: var(--muted); padding: 0; width: 28px; height: 28px; }
-.binding .remove { grid-column: 4; }
-.remove:hover { color: light-dark(#b82e30, #ff9797); background: #cf514b14; border-color: transparent; }
+.binding-actions { grid-column: 4; display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.reset-binding { display: grid; place-items: center; border-color: transparent; width: 28px; height: 28px; padding: 0; }
+.remove, .clear-binding { border-color: transparent; font-size: 19px; font-weight: 400; color: var(--muted); padding: 0; width: 28px; height: 28px; }
+.remove:hover, .clear-binding:hover { color: light-dark(#b82e30, #ff9797); background: #cf514b14; border-color: transparent; }
 .ruleDisabled, .site-rule span:nth-child(2) { justify-self: center; }
 #add, #add-site-rule { margin-top: 12px; }
 .css-editor { position: relative; }
@@ -125,11 +128,10 @@ footer { margin-top: 16px; font-size: 13px; color: var(--muted); }
   #save { padding-inline: 10px; }
   #status:not(:empty) { position: absolute; top: 100%; right: 0; margin: 4px 0; padding: 6px 10px; background: var(--card); width: max-content; max-width: 80vw; }
   section { padding: 14px 12px; }
-  .binding { grid-template-columns: minmax(0, 1fr) 84px 24px; gap: 5px; }
+  .binding { grid-template-columns: minmax(0, 1fr) 88px; gap: 5px; padding: 8px 0; }
   .binding.headings { display: none; }
   .binding + .binding { border-top: 1px solid var(--line); margin-top: 4px; }
-  .customDo { grid-column: span 2; }
-  .binding .remove { grid-row: 1; grid-column: 3; }
+  .binding-actions { grid-row: 1; grid-column: 2; }
   .customKey { grid-column: 1; }
   .site-rule { grid-template-columns: minmax(0, 1fr) 44px 72px 22px; gap: 5px; }
   .site-rule input { padding-inline: 4px; }

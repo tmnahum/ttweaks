@@ -2,7 +2,6 @@
 // isolated content script. No settings or storage bridge is exposed to pages.
 {
   const { VSC } = window;
-  const { runtime } = globalThis.browser ?? chrome;
   const { stateManager, siteHandlerManager, logger } = VSC;
   VSC.inIframe = VSC.DomUtils.inIframe;
 
@@ -113,14 +112,6 @@
     events.actionHandler = actions;
     events.setupEventListeners(document);
 
-    function onMessage(message, sender, respond) {
-      if (message?.type !== "videospeed" || !Number.isFinite(message.value)) return;
-      if (!stateManager.getControlledElements().length) return;
-      actions.runAction(message.relative ? "ADJUST_SPEED" : "SET_SPEED", message.value);
-      respond(true);
-    }
-    runtime.onMessage.addListener(onMessage);
-
     const media = new VSC.MediaElementObserver(config, siteHandlerManager);
     const mutations = new VSC.VideoMutationObserver(config, attach, detach, media, scan);
     const waiting = new Set();
@@ -220,7 +211,6 @@
         for (const { controller } of stateManager.controllers.values()) controller.remove();
         events.cleanup();
         siteHandlerManager.cleanup();
-        runtime.onMessage.removeListener(onMessage);
       }
     };
   }

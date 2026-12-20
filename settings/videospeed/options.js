@@ -3,6 +3,8 @@ const { VSC } = window;
 const { displayKeyFromCode, BLACKLISTED_CODES, KEYCODE_TO_CODE, wheelInputFromEvent, isTouchpadScroll } = VSC.Constants;
 const preferences = ["audioBoolean", "rememberSpeed", "startHidden", "exclusiveKeys"];
 const numbers = ["controllerOpacity", "controllerButtonSize", "logLevel"];
+const defaults = videoSpeed.defaults.keyBindings;
+const emptyKey = { code: null, key: null, keyCode: null, displayKey: null };
 const actions = {
   slower: ["Decrease speed", "×", 0.1],
   faster: ["Increase speed", "×", 0.1],
@@ -61,6 +63,13 @@ function formatKey({ code, displayKey, keyCode, modifiers }) {
   return parts.join(" + ");
 }
 
+function editKey(field, binding) {
+  field.binding = binding;
+  field.value = formatKey(binding);
+  // Keyboard and wheel recording update a readonly input programmatically.
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
 function recordKey(event) {
   const wheel = event.type === "wheel";
   if (wheel && document.activeElement !== event.target) return;
@@ -70,18 +79,19 @@ function recordKey(event) {
   event.preventDefault();
   if (BLACKLISTED_CODES.has(input.code)) return;
 
-  const clear = input.code === "Backspace" || input.code === "Escape";
-  const code = clear ? null : input.code;
-  const keyCode = wheel || clear ? null : event.keyCode;
-  const displayKey = clear ? null : keyLabel(code) || event.key;
-  const modifiers = clear ? null : VSC.normalizeModifiers({
+  if (input.code === "Backspace" || input.code === "Escape") {
+    editKey(event.target, emptyKey);
+    return;
+  }
+  const code = input.code;
+  const keyCode = wheel ? null : event.keyCode;
+  const displayKey = keyLabel(code) || event.key;
+  const modifiers = VSC.normalizeModifiers({
     ctrl: event.ctrlKey, alt: event.altKey, shift: event.shiftKey, meta: event.metaKey
   });
   const binding = { code, key: keyCode, keyCode, displayKey };
   if (modifiers) binding.modifiers = modifiers;
-  event.target.binding = binding;
-  event.target.value = formatKey(binding);
-  changed();
+  editKey(event.target, binding);
   if (wheel && isTouchpadScroll(event)) statusMessage("Use a wheel with distinct notches.");
   else if (modifiers?.ctrl && modifiers.alt) statusMessage("Ctrl + Alt can conflict with AltGr.");
   else if (modifiers?.meta) statusMessage("Your system may reserve this shortcut.");
@@ -97,24 +107,73 @@ function addRow(template, container) {
   return row;
 }
 
-function addBinding(binding = {}) {
+// Older profiles stored both frame keys and both pause keys as custom rows.
+// Match each saved shortcut once. Removed defaults stay unassigned, and any
+// extra shortcuts for the same action remain editable custom rows.
+function builtInBindings(bindings) {
+  const remaining = [...bindings];
+  const builtIns = defaults.map(preset => {
+    const matches = item => item.action === preset.action;
+    let index = remaining.findIndex(item => item.predefined && matches(item));
+    if (index < 0 && ["previousFrame", "nextFrame", "pause"].includes(preset.action)) {
+      index = remaining.findIndex(matches);
+      // If the first pause row was deleted, keep the second in its own slot.
+      if (preset.code === "Backslash" && remaining[index]?.code === "Backquote" &&
+          remaining.filter(matches).length === 1) index = -1;
+    }
+    if (index < 0) return { ...preset, ...emptyKey };
+    return { ...remaining.splice(index, 1)[0], predefined: true };
+  });
+  return [...builtIns, ...remaining.map(item => ({ ...item, predefined: false }))];
+}
+
+function addBinding(binding = {}, preset) {
   const row = addRow("#binding", "#shortcuts-container");
   const select = row.querySelector("select");
   const key = row.querySelector(".customKey");
   const value = row.querySelector(".customValue");
-  for (const [id, [label]] of Object.entries(actions)) select.add(new Option(label, id));
-  select.value = binding.action ?? "slower";
-  select.disabled = Boolean(binding.predefined);
-  row.querySelector(".remove").hidden = select.disabled;
+  const reset = row.querySelector(".reset-binding");
+  const clear = row.querySelector(".clear-binding");
   key.binding = binding;
   key.value = formatKey(binding);
+  if (preset) {
+    const label = preset.code === "Backquote" ? "Pause (alternate)" : actions[preset.action][0];
+    select.add(new Option(label, preset.action));
+    select.disabled = true;
+    row.querySelector(".remove").remove();
+    key.placeholder = "Unassigned";
+    reset.setAttribute("aria-label", "Reset " + label + " to default");
+    reset.title = "Reset to " + formatKey(preset) + (preset.value ? " and " + preset.value + actions[preset.action][1] : "");
+    reset.addEventListener("click", () => {
+      configureValue(preset.value);
+      editKey(key, preset);
+    });
+    clear.setAttribute("aria-label", "Clear " + label + " shortcut");
+    clear.title = "Clear shortcut";
+    clear.addEventListener("click", () => editKey(key, emptyKey));
+    row.addEventListener("input", updateReset);
+  } else {
+    reset.remove();
+    clear.remove();
+    for (const [id, [label]] of Object.entries(actions)) select.add(new Option(label, id));
+    select.value = binding.action ?? "slower";
+  }
   key.addEventListener("focus", () => { key.value = ""; });
   key.addEventListener("blur", () => { key.value = formatKey(key.binding); });
   key.addEventListener("keydown", recordKey);
   key.addEventListener("wheel", recordKey, { passive: false });
 
+  function updateReset() {
+    const { code, keyCode, modifiers } = key.binding;
+    const sameModifiers = ["ctrl", "alt", "shift", "meta"].every(name =>
+      Boolean(modifiers?.[name]) === Boolean(preset.modifiers?.[name]));
+    reset.hidden = (code || KEYCODE_TO_CODE[keyCode]) === preset.code && sameModifiers &&
+      (value.disabled || value.valueAsNumber === preset.value);
+  }
+
   function configureValue(amount) {
-    const [label, unit, fallback] = actions[select.value];
+    const [, unit, fallback] = actions[select.value];
+    const label = select.selectedOptions[0].text;
     key.setAttribute("aria-label", label + " shortcut");
     value.setAttribute("aria-label", label + " value");
     value.disabled = fallback === undefined;
@@ -123,6 +182,7 @@ function addBinding(binding = {}) {
     value.value = value.disabled ? 0 : amount ?? fallback;
   }
   configureValue(binding.value);
+  if (preset) updateReset();
   select.addEventListener("change", () => configureValue());
   return row;
 }
@@ -169,7 +229,7 @@ function render(settings) {
   $("#controllerCSS").value = settings.customCSS;
   highlightCSS();
   $("#shortcuts-container").replaceChildren();
-  for (const binding of settings.keyBindings) addBinding(binding);
+  settings.keyBindings.forEach((binding, index) => addBinding(binding, defaults[index]));
   $("#site-rules-container").replaceChildren();
   for (const rule of settings.siteRules) addRule(rule);
   dirty = false;
@@ -268,7 +328,7 @@ function importProfile(data) {
       typeof profile.customCSS !== "string" || typeof profile.blacklist !== "string" ||
       (profile.lastSpeed !== null && VSC.normalizeSpeed(profile.lastSpeed) !== profile.lastSpeed) ||
       (data.siteRules != null && !Array.isArray(data.siteRules))) throw new Error("Invalid controller settings.");
-  profile.keyBindings = data.keyBindings.map(importBinding);
+  profile.keyBindings = builtInBindings(data.keyBindings.map(importBinding));
   if (data.siteRules || data.blacklist != null) profile.siteRules = VSC.selectSiteRules(data);
   return profile;
 }
@@ -355,7 +415,12 @@ $("#importFile").addEventListener("change", async event => {
   }
 });
 
+let lastBindings;
 videoSpeed.observe(settings => {
+  // Reuse the mapped rows when only the toggle or remembered speed changed.
+  const bindings = settings.keyBindings;
+  settings.keyBindings = bindings === lastBindings ? saved.keyBindings : builtInBindings(bindings);
+  lastBindings = bindings;
   $("#enabled").checked = settings.enabled;
   $("#enabled").disabled = $("#save").disabled = false;
   const edited = saved && Object.keys(settings).some(key =>

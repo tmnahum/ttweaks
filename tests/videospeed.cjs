@@ -72,9 +72,10 @@ async function test(browser, folder) {
   });
 
   const popup = await browser.newPage();
-  await popup.goto(settingsURL + "index.html?popup");
+  await popup.goto(settingsURL + "index.html");
   const switcher = popup.locator('[data-tweak="videospeed"] input');
-  await popup.locator(".speeds button").first().waitFor();
+  await popup.getByRole("switch", { name: "Video Speed Controller", checked: true }).waitFor();
+  assert.equal(await popup.locator('[data-tweak="videospeed"] button').count(), 0);
   assert(await switcher.isChecked());
   const opened = browser.waitForEvent("page");
   await popup.getByText("Controller settings").click();
@@ -108,7 +109,9 @@ async function test(browser, folder) {
   assert.equal(defaults.exclusiveKeys, false);
   assert.equal(defaults.controllerButtonSize, 14);
   assert.equal(defaults.controllerOpacity, 0.3);
+  assert(defaults.keyBindings.every(binding => binding.predefined));
   const original = structuredClone(defaults);
+  for (const binding of original.keyBindings.slice(9)) binding.predefined = false;
   Object.assign(original.keyBindings[9], { action: "rewind", value: 0.01 });
   Object.assign(original.keyBindings[10], { action: "advance", value: 0.01 });
   const upload = profile => options.locator("#importFile").setInputFiles({
@@ -122,6 +125,81 @@ async function test(browser, folder) {
   await options.locator("#status.error").waitFor();
   assert.deepEqual(await exportProfile(), defaults);
   console.log("Profile, separate settings tab and import/export passed");
+
+  const rows = options.locator("#shortcuts-container .binding");
+  const field = i => rows.nth(i).locator(".customKey");
+  const reset = i => rows.nth(i).locator(".reset-binding").click();
+  const arrows = rows.locator(".reset-binding:visible");
+  const clear = i => rows.nth(i).locator(".clear-binding").click();
+  assert.equal(await rows.locator("select:disabled").count(), 13);
+  assert.equal(await arrows.count(), 0);
+  assert.equal(await rows.locator(".clear-binding").count(), 13);
+  assert.equal(await rows.locator(".remove").count(), 0);
+  const amount = rows.first().locator(".customValue");
+  await amount.fill("0.25");
+  assert.equal(await arrows.count(), 1);
+  assert.equal(await arrows.locator("svg").count(), 1);
+  assert.equal((await arrows.textContent()).trim(), "");
+  await amount.fill("0.10");
+  assert.equal(await arrows.count(), 0);
+  await field(0).press("Shift+KeyA");
+  assert.equal(await arrows.count(), 1);
+  await field(0).press("a");
+  assert.equal(await arrows.count(), 0);
+  await field(1).focus();
+  await field(1).dispatchEvent("wheel", { deltaY: -120 });
+  assert.equal(await arrows.count(), 1);
+  await reset(1);
+  assert.equal(await arrows.count(), 0);
+  await save();
+  // Simulate a 1.1.0 profile with an edited frame key, a deleted pause key
+  // and an additional custom shortcut for an existing action.
+  const legacy = structuredClone(defaults.keyBindings);
+  for (const binding of legacy.slice(9)) binding.predefined = false;
+  Object.assign(legacy[9], { code: "KeyP", displayKey: "p", key: 80, keyCode: 80 });
+  legacy.splice(11, 1);
+  legacy.push({ ...legacy[0], predefined: false, code: "KeyB", displayKey: "b", key: 66, keyCode: 66 });
+  await options.evaluate(keyBindings => chrome.storage.local.set({ "videospeed.keyBindings": keyBindings }), legacy);
+  await rows.nth(13).waitFor();
+  assert.equal(await arrows.count(), 2);
+  assert.equal(await field(9).inputValue(), "P");
+  assert.equal(await field(11).inputValue(), "");
+  assert.equal(await field(12).inputValue(), "`");
+  assert.equal(await field(13).inputValue(), "B");
+  await rows.nth(13).locator(".remove").click();
+  await reset(9);
+  assert.equal(await arrows.count(), 1);
+  await reset(11);
+  assert.equal(await arrows.count(), 0);
+  await field(0).press("Control+Shift+K");
+  await rows.first().locator(".customValue").fill("0.35");
+  await clear(0);
+  assert.equal(await rows.first().locator(".customValue").inputValue(), "0.35");
+  for (let i = 1; i < 13; i++) await clear(i);
+  await save();
+  await options.reload();
+  await rows.nth(12).waitFor();
+  assert.equal(await arrows.count(), 13);
+  const cleared = await exportProfile();
+  assert.equal(cleared.keyBindings.length, 13);
+  for (const binding of cleared.keyBindings) {
+    assert(binding.predefined);
+    assert.equal(binding.code, null);
+    assert.equal(binding.key, null);
+    assert.equal(binding.keyCode, null);
+    assert.equal(binding.displayKey, null);
+    assert.equal(binding.modifiers, undefined);
+  }
+  assert.equal(cleared.keyBindings[0].value, 0.35);
+  await reset(12);
+  assert.equal(await arrows.count(), 12);
+  assert.equal(await field(12).inputValue(), "`");
+  assert.equal(await field(11).inputValue(), "");
+  for (let i = 0; i < 12; i++) await reset(i);
+  assert.equal(await arrows.count(), 0);
+  await save();
+  assert.deepEqual(await exportProfile(), defaults);
+  console.log("Built-in shortcuts, upgrade, clear, save, reload and individual reset passed");
 
   const page = await browser.newPage();
   const media = page.locator("video").first();
@@ -146,13 +224,21 @@ async function test(browser, folder) {
     assert.equal(await indicator.textContent(), rate.toFixed(2));
   };
   await visit();
+  await options.bringToFront();
+  for (const index of [1, 10, 11]) await clear(index);
+  await save();
+  await page.bringToFront();
+  for (const key of ["d", ".", "Backslash"]) await press(key);
+  await page.waitForTimeout(100);
+  assert.equal(await speed(), 1);
+  assert.equal(await time(), 0);
+  assert(await media.evaluate(video => video.paused));
+  await options.bringToFront();
+  for (const index of [1, 10, 11]) await reset(index);
+  await save();
+  await page.bringToFront();
   for (const [key, rate] of [["d", 1.1], ["a", 1], ["s", 1.8], ["e", 1], ["e", 1.8]]) {
     await press(key);
-    await expectSpeed(rate);
-  }
-  for (const [label, rate] of [["1.5×", 1.5], ["+0.1", 1.6], ["−0.1", 1.5], ["1.8×", 1.8]]) {
-    // A real action popup does not take the active tab away from the player.
-    await popup.getByRole("button", { name: label, exact: true }).evaluate(button => button.click());
     await expectSpeed(rate);
   }
   await press("w");
@@ -212,7 +298,7 @@ async function test(browser, folder) {
   await page.waitForTimeout(350);
   await page.mouse.wheel(0, -120);
   await expectSpeed(1.1);
-  console.log("Toolbar, playback, markers, wheel, modifiers, drag and live editing passed");
+  console.log("On-player controls, playback, markers, wheel, modifiers, drag and live editing passed");
 
   await options.bringToFront();
   await menu("restore");
@@ -309,9 +395,10 @@ async function test(browser, folder) {
   assert.equal(await page.evaluate(() => window.playerRoot.adoptedStyleSheets.length), 0);
   const frame = await embed();
   await frame.locator("vsc-controller .draggable").waitFor();
-  await popup.getByRole("button", { name: "1.5×", exact: true }).evaluate(button => button.click());
-  await expectSpeed(1.5);
-  assert.equal(await frame.locator("video").evaluate(video => video.playbackRate), 1.5);
+  await frame.locator("vsc-controller .draggable").hover();
+  await frame.locator('vsc-controller button[data-action="faster"]').click();
+  await expectSpeed(1.1);
+  assert.equal(await frame.locator("video").evaluate(video => video.playbackRate), 1.1);
   console.log("Dynamic media, shadow roots and embedded players passed");
 
   if (await options.evaluate(() => chrome.extension.isAllowedFileSchemeAccess())) {

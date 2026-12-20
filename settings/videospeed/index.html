@@ -41,7 +41,7 @@
     <div id="panel-settings" class="columns">
       <section>
         <h2>Shortcuts</h2>
-        <p>Select a key field, then press a key combination or scroll the mouse wheel. Backspace clears a shortcut.</p>
+        <p>Select a field and press a key combination or scroll the wheel. × clears a built-in key or removes a custom row. A curved arrow appears on changed rows to restore their defaults.</p>
         <div class="binding headings"><span>Action</span><span>Key or wheel</span><span>Value</span></div>
         <div id="shortcuts-container"></div>
         <button id="add">+ Add New</button>
@@ -162,7 +162,15 @@
       <select class="customDo" aria-label="Shortcut action"></select>
       <input type="text" class="customKey" readonly placeholder="Key or wheel">
       <div class="amount"><input type="number" class="customValue" step="any" min="0" required><span></span></div>
-      <button class="remove" aria-label="Remove shortcut">×</button>
+      <div class="binding-actions">
+        <button class="reset-binding" hidden>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 11a9 9 0 1 1 2.6 7M3 4v7h7"/>
+          </svg>
+        </button>
+        <button class="clear-binding">×</button>
+        <button class="remove" aria-label="Remove shortcut" title="Remove shortcut">×</button>
+      </div>
     </div>
   </template>
   <template id="rule">
