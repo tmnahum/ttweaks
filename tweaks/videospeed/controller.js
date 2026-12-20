@@ -48,11 +48,47 @@
   }
 
   class Controller extends VSC.VideoController {
+    addPictureInPictureButton(shadow) {
+      const video = this.video;
+      if (!video.requestPictureInPicture) return;
+
+      const controls = shadow.querySelector("#controls");
+      const button = document.createElement("button");
+      button.dataset.action = "pip";
+      button.title = "Toggle Picture-in-Picture";
+      button.setAttribute("aria-label", button.title);
+      // Use the same line box and padding as the text buttons.
+      button.style.position = "relative";
+      button.textContent = "\u00a0\u00a0";
+      const icon = document.createElement("span");
+      icon.style.cssText = `position:absolute; inset:0; margin:auto; width:1em; height:0.7em; border:0.1em solid currentColor;
+        border-radius:0.15em; background:linear-gradient(currentColor,currentColor) right 0.1em bottom 0.1em / 50% 50% no-repeat`;
+      button.append(icon);
+      controls.prepend(button);
+
+      button.addEventListener("touchstart", event => event.stopPropagation());
+      button.addEventListener("click", async event => {
+        event.stopPropagation();
+        try {
+          if (video.getRootNode().pictureInPictureElement === video) {
+            await document.exitPictureInPicture();
+          } else {
+            await video.requestPictureInPicture();
+          }
+          button.title = "Toggle Picture-in-Picture";
+        } catch {
+          button.title = "Picture-in-Picture unavailable for this video";
+        }
+      });
+    }
+
     initializeControls() {
       // A document's styles do not cross into a player's shadow root.
       this.root = this.video.getRootNode();
       this.config.addStyles(this.root);
-      return super.initializeControls();
+      const wrapper = super.initializeControls();
+      this.addPictureInPictureButton(wrapper.shadowRoot);
+      return wrapper;
     }
 
     updateVisibility() {

@@ -446,6 +446,23 @@ async function test(browser, folder) {
   await indicator.hover();
   await controller.locator('button[data-action="faster"]').click();
   await expectSpeed(1.9);
+  const pip = controller.getByRole("button", { name: "Toggle Picture-in-Picture" });
+  const pipBox = await pip.boundingBox();
+  for (const action of ["rewind", "slower", "faster", "advance"]) {
+    const box = await controller.locator(`button[data-action="${action}"]`).boundingBox();
+    assert(pipBox.x + pipBox.width <= box.x);
+    assert.equal(pipBox.height, box.height);
+    assert.equal(pipBox.y, box.y);
+  }
+  await media.evaluate(video => { video.disablePictureInPicture = true; });
+  await pip.click();
+  await controller.locator('[data-action="pip"][title*="unavailable"]').waitFor();
+  assert.equal(await page.evaluate(() => document.pictureInPictureElement), null);
+  await media.evaluate(video => { video.disablePictureInPicture = false; });
+  await pip.click();
+  await page.waitForFunction(() => document.pictureInPictureElement === document.querySelector("video"));
+  await pip.click();
+  await page.waitForFunction(() => !document.pictureInPictureElement);
   await indicator.dblclick();
   await expectSpeed(1);
   await press("Backslash");
@@ -515,6 +532,7 @@ async function test(browser, folder) {
   });
   const audio = page.locator("#audio vsc-controller");
   await audio.waitFor({ state: "attached" });
+  assert.equal(await audio.locator('[data-action="pip"]').count(), 0);
   await press("w");
   await indicator.waitFor();
   await audio.locator(".draggable").waitFor();

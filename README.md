@@ -20,7 +20,9 @@ Choose Start collapsed (the default) or Start expanded for each new video.
 **All sites · Video Speed Controller** adds a draggable speed indicator to
 HTML5 video and audio players. The controller is enabled and starts hidden.
 Press **W** to show or hide it. Hover for seek and speed buttons or double-click
-to reset. Turning the tweak off removes the controls and shortcuts from open tabs.
+to reset. On supported browsers, click the icon before rewind to enter or exit
+Picture-in-Picture for that video. Some sites block this feature.
+Turning the tweak off removes the controls and shortcuts from open tabs.
 
 Open **Controller settings** in its own tab to edit keyboard and wheel
 shortcuts, audio support, remembered speed, controller visibility and exclusive
