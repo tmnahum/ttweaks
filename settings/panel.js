@@ -54,7 +54,11 @@ function addTweak(id, tweak) {
     const name = Object.keys(controls).find(key => controls[key] === target);
     const value = target.type === "checkbox" ? target.checked : target.value;
     try {
-      await ttweaks.storage.local.set({ [id + "." + name]: value });
+      const changes = { [id + "." + name]: value };
+      if (name === "enabled" && value && tweak.exclusiveWith) {
+        changes[tweak.exclusiveWith + ".enabled"] = false;
+      }
+      await ttweaks.storage.local.set(changes);
       statusLine.textContent = "Saved";
     } catch {
       render(current);

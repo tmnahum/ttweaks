@@ -11,6 +11,11 @@ Reload existing site tabs once after installing or reloading the extension.
 on watch pages. Each video starts collapsed by default. Choose “Start expanded”
 to reverse that behavior. The tweak leaves playlists, chat and queues alone.
 
+**YouTube · None filter for related videos** adds None before the native filters.
+Choose None to hide recommendations or any YouTube filter to restore them.
+Enabling either YouTube tweak switches off the other. If YouTube does not
+provide a filter row, the None tweak leaves the sidebar unchanged.
+
 ## Install for development
 
 - Chrome or Chromium — enable Developer mode at `chrome://extensions`, choose

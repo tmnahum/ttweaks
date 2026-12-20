@@ -17,9 +17,9 @@
   font-size: 14px;
   font-weight: 400;
   line-height: 20px;
-  margin: 0 0 12px;
+  margin: 0 auto 12px;
   padding: 4px 0;
-  text-align: left;
+  text-align: center;
   text-underline-offset: 3px;
   width: auto;
 }
@@ -36,4 +36,41 @@
 html[dark] #related > .ytrc-toggle,
 html[dark="true"] #related > .ytrc-toggle {
   color: var(--yt-spec-text-secondary, #aaa);
+}
+
+#related .ytrc-none {
+  flex: none;
+  align-self: center;
+  margin-inline-end: 8px;
+  height: 32px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font: 500 14px Roboto, Arial, sans-serif;
+  background: var(--yt-spec-badge-chip-background, #eee);
+  color: var(--yt-spec-text-primary, #111);
+}
+
+#related .ytrc-none:hover {
+  background: var(--yt-spec-button-chip-background-hover, #ddd);
+}
+
+#related .ytrc-none[aria-pressed="true"] {
+  background: var(--yt-spec-text-primary, #111);
+  color: var(--yt-spec-text-primary-inverse, white);
+}
+
+/* Keep the entire filter bar, including scroll arrows, available. */
+#related.ytrc-path > :not(.ytrc-path),
+#related .ytrc-path:not(.ytrc-bar) > :not(.ytrc-path) {
+  display: none !important;
+}
+
+#related .ytrc-bar :is(yt-chip-cloud-chip-renderer, yt-chip-view-model, chip-view-model, .ytChipShapeChip, button:not(.ytrc-none))[aria-selected="true"],
+#related .ytrc-bar yt-chip-cloud-chip-renderer[selected],
+#related .ytrc-bar yt-chip-cloud-chip-renderer[selected] #chip-container,
+#related .ytrc-bar .ytChipShapeActive {
+  background: var(--yt-spec-badge-chip-background, #eee) !important;
+  color: var(--yt-spec-text-primary, #111) !important;
 }
