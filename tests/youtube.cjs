@@ -47,7 +47,8 @@ async function test() {
     await page.locator("ytd-watch-flexy").evaluate(node => node.hidden = false);
     await button.waitFor();
     await settings.goto("chrome-extension://" + id + "/settings/index.html");
-    const enabled = settings.getByRole("switch");
+    await page.bringToFront();
+    const enabled = settings.getByRole("switch", { name: "Collapse related videos" });
     const initial = settings.getByLabel("When opening a video");
     const mode = settings.getByLabel("Mode");
     assert.equal(await enabled.count(), 1);
@@ -183,6 +184,7 @@ async function test() {
     await videos.waitFor();
     assert.equal(await none.count(), 0);
     console.log("YouTube sidebar tests passed");
+    await require("./dislikes.cjs")(page, settings, navigate);
   } finally {
     await browser.close();
   }

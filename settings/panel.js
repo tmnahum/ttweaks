@@ -21,7 +21,14 @@ function addTweak(id, tweak) {
   toggle.type = "checkbox";
   toggle.setAttribute("role", "switch");
   toggle.disabled = true;
-  element(card, "p", tweak.description);
+  const description = element(card, "p", tweak.description);
+  if (tweak.url) {
+    description.append(" ");
+    const link = element(description, "a", "Learn more");
+    link.href = tweak.url;
+    link.target = "_blank";
+    link.rel = "noreferrer";
+  }
 
   const controls = { enabled: toggle };
   for (const [name, field] of Object.entries(tweak.settings ?? {})) {

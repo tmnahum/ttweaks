@@ -18,6 +18,13 @@ const ttweaks = {
           choices: { collapsed: "Start collapsed", expanded: "Start expanded" }
         }
       }
+    },
+    "youtube.dislikes": {
+      site: "YouTube",
+      title: "Return YouTube Dislike",
+      description: "Show estimated dislikes on videos and Shorts. Sends video IDs to Return YouTube Dislike.",
+      url: "https://returnyoutubedislike.com/",
+      enabled: false
     }
   },
 

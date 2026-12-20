@@ -17,6 +17,16 @@ Choose Start collapsed (the default) or Start expanded for each new video.
   closes the sidebar and selects None. Starting expanded opens the sidebar
   with recommendations visible. Reopening preserves your filter selection.
 
+**YouTube · Return YouTube Dislike** shows estimated dislike counts on watch
+pages and Shorts. On watch pages, a bar under the buttons shows the share of
+likes and dislikes. Hover over the count for the full numbers.
+
+This switch is off by default. When enabled, ttweaks sends the current video
+ID to [Return YouTube Dislike](https://returnyoutubedislike.com/) to look up
+the totals. It sends no cookies, page referrer or votes to that service.
+YouTube still handles votes. If a lookup fails, the original controls stay
+in place.
+
 ## Install for development
 
 - Chrome or Chromium — enable Developer mode at `chrome://extensions`, choose
@@ -31,6 +41,7 @@ permanent installation.
 
 1. Add an entry to `shared/catalog.js` with a stable ID, site, title,
    description and enabled default. The panel automatically groups by site.
+   An optional `url` adds a Learn more link.
    Optional settings take a label and a default. Boolean defaults create
    checkboxes, strings create text fields, and a choices map creates a dropdown.
    Reserve the name `enabled` for the main switch.

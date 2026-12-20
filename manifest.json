@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ttweaks",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "description": "Small, configurable tweaks for your favorite websites.",
   "permissions": ["storage"],
   "action": {
@@ -15,8 +15,11 @@
   "content_scripts": [
     {
       "matches": ["https://www.youtube.com/*", "https://youtube.com/*"],
-      "css": ["tweaks/youtube/related.css"],
-      "js": ["shared/catalog.js", "shared/runtime.js", "tweaks/youtube/related.js"],
+      "css": ["tweaks/youtube/related.css", "tweaks/youtube/dislikes.css"],
+      "js": [
+        "shared/catalog.js", "shared/runtime.js",
+        "tweaks/youtube/related.js", "tweaks/youtube/dislikes.js"
+      ],
       "run_at": "document_start"
     }
   ],
