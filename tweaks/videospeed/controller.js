@@ -48,17 +48,21 @@
   }
 
   class Controller extends VSC.VideoController {
-    addPictureInPictureButton(shadow) {
+    arrangeControls(shadow) {
+      const controls = shadow.querySelector("#controls");
+      controls.querySelector('[data-action="faster"]').after(controls.querySelector('[data-action="rewind"]'));
+
       const video = this.video;
       if (!video.requestPictureInPicture) return;
 
-      const controls = shadow.querySelector("#controls");
+      shadow.querySelector(".draggable").style.marginRight = "0";
       const button = document.createElement("button");
       button.dataset.action = "pip";
       button.title = "Toggle Picture-in-Picture";
       button.setAttribute("aria-label", button.title);
       // Use the same line box and padding as the text buttons.
       button.style.position = "relative";
+      button.style.marginRight = "0.8em";
       button.textContent = "\u00a0\u00a0";
       const icon = document.createElement("span");
       icon.style.cssText = `position:absolute; inset:0; margin:auto; width:1em; height:0.7em; border:0.1em solid currentColor;
@@ -73,6 +77,7 @@
           if (video.getRootNode().pictureInPictureElement === video) {
             await document.exitPictureInPicture();
           } else {
+            video.disablePictureInPicture = false;
             await video.requestPictureInPicture();
           }
           button.title = "Toggle Picture-in-Picture";
@@ -87,7 +92,7 @@
       this.root = this.video.getRootNode();
       this.config.addStyles(this.root);
       const wrapper = super.initializeControls();
-      this.addPictureInPictureButton(wrapper.shadowRoot);
+      this.arrangeControls(wrapper.shadowRoot);
       return wrapper;
     }
 

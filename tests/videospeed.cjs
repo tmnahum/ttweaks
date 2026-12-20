@@ -451,19 +451,22 @@ async function test(browser, folder) {
   await expectSpeed(1.9);
   const pip = controller.getByRole("button", { name: "Toggle Picture-in-Picture" });
   const pipBox = await pip.boundingBox();
-  for (const action of ["rewind", "slower", "faster", "advance"]) {
+  const number = await indicator.boundingBox();
+  let previous = pipBox;
+  for (const action of ["slower", "faster", "rewind", "advance"]) {
     const box = await controller.locator(`button[data-action="${action}"]`).boundingBox();
-    assert(pipBox.x + pipBox.width <= box.x);
+    assert(previous.x + previous.width <= box.x);
+    if (action === "slower") {
+      assert(box.x - pipBox.x - pipBox.width > pipBox.x - number.x - number.width);
+    }
+    previous = box;
     assert.equal(pipBox.height, box.height);
     assert.equal(pipBox.y, box.y);
   }
   await media.evaluate(video => { video.disablePictureInPicture = true; });
   await pip.click();
-  await controller.locator('[data-action="pip"][title*="unavailable"]').waitFor();
-  assert.equal(await page.evaluate(() => document.pictureInPictureElement), null);
-  await media.evaluate(video => { video.disablePictureInPicture = false; });
-  await pip.click();
   await page.waitForFunction(() => document.pictureInPictureElement === document.querySelector("video"));
+  assert.equal(await media.evaluate(video => video.disablePictureInPicture), false);
   await pip.click();
   await page.waitForFunction(() => !document.pictureInPictureElement);
   await indicator.dblclick();
