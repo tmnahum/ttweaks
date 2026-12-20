@@ -25,6 +25,13 @@ const ttweaks = {
       description: "Control video and audio playback with shortcuts and an on-screen speed indicator.",
       enabled: true,
       page: "videospeed/index.html"
+    },
+    "youtube.dislikes": {
+      site: "YouTube",
+      title: "Return YouTube Dislike",
+      description: "Show estimated dislikes on videos and Shorts. Sends video IDs to Return YouTube Dislike.",
+      url: "https://returnyoutubedislike.com/",
+      enabled: false
     }
   },
 

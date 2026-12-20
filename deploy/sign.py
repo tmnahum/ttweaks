@@ -1,10 +1,13 @@
+from argparse import ArgumentParser
 from pathlib import Path
 from struct import pack
 from hashlib import sha256
 from cryptography.hazmat.primitives import serialization as ser, hashes
 from cryptography.hazmat.primitives.asymmetric import rsa, padding
 
-keyfile = Path.home()/'.local/share/ttweaks/signing.pem'
+parser = ArgumentParser()
+parser.add_argument('project', nargs='?', choices=['ttweaks', 'ttweaks-test'], default='ttweaks')
+keyfile = Path.home()/'.local/share'/parser.parse_args().project/'signing.pem'
 keyfile.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
 if not keyfile.exists():
     key = rsa.generate_private_key(public_exponent=65537, key_size=3072)

@@ -26,8 +26,10 @@
     },
     {
       "matches": ["https://www.youtube.com/*", "https://youtube.com/*"],
-      "css": ["tweaks/youtube/related.css"],
-      "js": ["tweaks/youtube/related.js"],
+      "css": ["tweaks/youtube/related.css", "tweaks/youtube/dislikes.css"],
+      "js": [
+        "tweaks/youtube/related.js", "tweaks/youtube/dislikes.js"
+      ],
       "run_at": "document_start"
     },
     {

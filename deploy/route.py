@@ -9,8 +9,14 @@ config=api(path)['config']
 rules=config['ingress']
 print([r.get('hostname') for r in rules])
 if '--add' in sys.argv:
- assert rules[-1].get('hostname') is None and not any(r.get('hostname')==host for r in rules)
- rules.insert(-1,dict(hostname=host,service='http://localhost:32846'))
+ assert rules[-1].get('hostname') is None
+ if '--test' in sys.argv:
+  index=next(i for i,r in enumerate(rules) if r.get('hostname')==host and not r.get('path'))
+  assert not any(r.get('hostname')==host and r.get('path') for r in rules)
+  rules.insert(index,dict(hostname=host,path='^/ryd-branch(/.*)?$',service='http://localhost:32847'))
+ else:
+  assert not any(r.get('hostname')==host for r in rules)
+  rules.insert(-1,dict(hostname=host,service='http://localhost:32846'))
  assert api(path,{'config':config})['config']['ingress']==rules
 else:
  zone='zones/'+auth['zoneID']
