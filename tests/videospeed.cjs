@@ -109,12 +109,22 @@ async function test(browser, folder) {
   assert.deepEqual(defaults.siteRules.map(rule => [rule.pattern, rule.enabled]),
     [["imgur.com", true], ["teams.microsoft.com", false], ["meet.google.com", false]]);
   assert.equal(defaults.audioBoolean, true);
-  assert.equal(defaults.rememberSpeed, false);
+  assert.equal(defaults.rememberSpeed, true);
+  assert.equal(defaults.speedScope, "site");
+  assert.equal(defaults.visibilityScope, "site");
+  assert.equal(defaults.startHidden, true);
+  assert.equal(defaults.lastHidden, null);
+  assert.equal(defaults.lastSpeed, null);
+  for (const name of ["speedScope", "visibilityScope"]) {
+    assert(await options.locator(`#${name} input[value="site"]`).isChecked());
+  }
+  assert(!("siteRevision" in defaults));
   assert.equal(defaults.exclusiveKeys, false);
   assert.equal(defaults.controllerButtonSize, 14);
   assert.equal(defaults.controllerOpacity, 0.3);
   assert(defaults.keyBindings.every(binding => binding.predefined));
   const original = structuredClone(defaults);
+  for (const key of ["speedScope", "visibilityScope", "lastHidden"]) delete original[key];
   for (const binding of original.keyBindings.slice(9)) binding.predefined = false;
   Object.assign(original.keyBindings[9], { action: "rewind", value: 0.01 });
   Object.assign(original.keyBindings[10], { action: "advance", value: 0.01 });
@@ -128,6 +138,11 @@ async function test(browser, folder) {
   await upload({ keyBindings: [{ action: "invalid" }] });
   await options.locator("#status.error").waitFor();
   assert.deepEqual(await exportProfile(), defaults);
+  for (const invalid of [{ speedScope: "everywhere" }, { visibilityScope: true }, { lastHidden: "false" }]) {
+    await upload({ ...defaults, ...invalid });
+    await options.locator("#status.error").waitFor();
+    assert.deepEqual(await exportProfile(), defaults);
+  }
   console.log("Profile, separate settings tab and import/export passed");
 
   const rows = options.locator("#shortcuts-container .binding");
@@ -183,6 +198,7 @@ async function test(browser, folder) {
   await save();
   await options.reload();
   await rows.nth(12).waitFor();
+  assert(await options.locator("#unassignedVisibility").isVisible());
   assert.equal(await arrows.count(), 13);
   const cleared = await exportProfile();
   assert.equal(cleared.keyBindings.length, 13);
@@ -227,6 +243,186 @@ async function test(browser, folder) {
     await page.waitForFunction(value => document.querySelector("video").playbackRate === value, rate);
     assert.equal(await indicator.textContent(), rate.toFixed(2));
   };
+  const hidden = { state: "hidden" };
+  const chooseScope = (name, value) => options.locator(`#${name} input[value="${value}"]`).check();
+  const siteData = () => page.evaluate(() => ({ ...localStorage }));
+  const extensionData = () => options.evaluate(() => chrome.storage.local.get(null));
+  const beforeMemory = await extensionData();
+  const feedback = async () => {
+    await indicator.waitFor({ timeout: 500 });
+    await indicator.waitFor({ ...hidden, timeout: 1500 });
+  };
+  await visit("first.test/watch");
+  assert(await indicator.isHidden());
+  assert.deepEqual(await siteData(), {});
+  await press("d");
+  await expectSpeed(1.1);
+  await feedback();
+  await press("w");
+  await indicator.waitFor();
+  await press("w");
+  assert(await indicator.isHidden());
+  // Explicitly hidden controllers must still acknowledge speed changes.
+  await press("d");
+  await expectSpeed(1.2);
+  await feedback();
+  await visit("first.test/another");
+  await expectSpeed(1.2);
+  assert(await indicator.isHidden());
+  await press("s");
+  await indicator.waitFor();
+  // Toggling during feedback pins the controller, even on key repeat.
+  await page.keyboard.down("w");
+  await page.keyboard.down("w");
+  await page.keyboard.up("w");
+  await page.waitForTimeout(800);
+  assert(await indicator.isVisible());
+  await visit("second.test/");
+  await expectSpeed(1);
+  assert(await indicator.isHidden());
+  assert.deepEqual(await siteData(), {});
+  await press("w");
+  await press("w");
+  await press("a");
+  const secondData = await siteData();
+  assert.deepEqual(Object.keys(secondData).sort(), ["ttweaks.videospeed.lastHidden", "ttweaks.videospeed.lastSpeed"]);
+  assert.equal(JSON.parse(secondData["ttweaks.videospeed.lastHidden"]).value, true);
+  assert.equal(JSON.parse(secondData["ttweaks.videospeed.lastSpeed"]).value, 0.9);
+  await visit("first.test/");
+  await expectSpeed(1.8);
+  assert(await indicator.isVisible());
+  assert.deepEqual(await extensionData(), beforeMemory);
+  assert.deepEqual(await exportProfile(), defaults);
+
+  // Same-site tabs follow the visibility choice, but an active player's
+  // speed and markers stay local until the next page load.
+  const peer = await browser.newPage();
+  await peer.goto("https://first.test/peer");
+  const otherIndicator = peer.locator("vsc-controller .draggable");
+  await otherIndicator.waitFor();
+  await peer.keyboard.press("d");
+  await peer.keyboard.press("w");
+  await indicator.waitFor(hidden);
+  await expectSpeed(1.8);
+  await peer.close();
+  await visit("first.test/");
+  await expectSpeed(1.9);
+  assert(await indicator.isHidden());
+  await press("w");
+  await options.bringToFront();
+  await options.locator("#startHidden").uncheck();
+  await save();
+  await visit("second.test/");
+  await expectSpeed(0.9);
+  assert(await indicator.isHidden());
+  await visit("new.test/");
+  assert(await indicator.isVisible());
+  assert.deepEqual(await siteData(), {});
+
+  // Visibility can be global while speed remains per site.
+  await options.bringToFront();
+  await chooseScope("visibilityScope", "global");
+  await field(6).press("Control+Shift+H");
+  await save();
+  assert.equal(await options.locator("#visibilityShortcut kbd").textContent(), "Ctrl + Shift + H");
+  await page.bringToFront();
+  await press("w");
+  assert(await indicator.isVisible());
+  await press("Control+Shift+H");
+  await indicator.waitFor(hidden);
+  assert.equal((await extensionData())["videospeed.lastHidden"], true);
+  await visit("first.test/");
+  await expectSpeed(1.9);
+  assert(await indicator.isHidden());
+  await press("s");
+  await feedback();
+  await options.bringToFront();
+  await options.locator("#tab-advanced").click();
+  await options.locator("#controllerOpacity").fill("0.65");
+  await save();
+  await page.bringToFront();
+  await indicator.waitFor();
+  assert.equal(await controller.locator("#controller").evaluate(node => getComputedStyle(node).opacity), "0.65");
+  await feedback();
+  await options.bringToFront();
+  await options.locator("#tab-settings").click();
+  await chooseScope("visibilityScope", "site");
+  await chooseScope("speedScope", "global");
+  await reset(6);
+  await save();
+  await visit("first.test/");
+  await expectSpeed(1);
+  assert(await indicator.isVisible());
+  await press("d");
+  await visit("second.test/");
+  await expectSpeed(1.1);
+  assert(await indicator.isHidden());
+  assert.deepEqual(await siteData(), secondData);
+  const settings = await exportProfile();
+  assert.equal(settings.speedScope, "global");
+  assert.equal(settings.visibilityScope, "site");
+  assert.equal(settings.lastSpeed, 1.1);
+  assert.equal(settings.lastHidden, true);
+  await options.locator("#rememberSpeed").uncheck();
+  assert(await options.locator('#speedScope input[value="global"]').isDisabled());
+  await save();
+  await visit("second.test/");
+  await expectSpeed(1);
+  await press("a");
+  await expectSpeed(0.9);
+  await visit("second.test/");
+  await expectSpeed(1);
+  assert.deepEqual(await siteData(), secondData);
+  assert.equal((await extensionData())["videospeed.lastSpeed"], 1.1);
+  await options.bringToFront();
+  await upload(settings);
+  await options.getByText("Settings imported").waitFor();
+  assert.deepEqual(await exportProfile(), settings);
+  await chooseScope("speedScope", "site");
+  await save();
+  await visit("second.test/");
+  await expectSpeed(0.9);
+
+  // Site scripts can clear or corrupt localStorage. Invalid choices
+  // should never set a speed, force visibility or modify global storage.
+  await page.evaluate(() => {
+    localStorage.setItem("ttweaks.videospeed.lastHidden", "{bad");
+    localStorage.setItem("ttweaks.videospeed.lastSpeed", JSON.stringify({ revision: 0, value: 999 }));
+  });
+  await visit("second.test/");
+  await expectSpeed(1);
+  assert(await indicator.isVisible());
+  await options.bringToFront();
+  await menu("restore");
+  await options.getByText("Defaults restored").waitFor();
+  assert.deepEqual(await exportProfile(), defaults);
+  await visit("first.test/");
+  await expectSpeed(1);
+  assert(await indicator.isHidden());
+  await page.evaluate(() => {
+    const iframe = document.createElement("iframe");
+    iframe.sandbox = "allow-scripts";
+    iframe.src = "https://blocked.test/";
+    document.body.append(iframe);
+  });
+  const blocked = page.frameLocator("iframe");
+  const blockedMedia = blocked.locator("video");
+  const blockedIndicator = blocked.locator("vsc-controller .draggable");
+  await blockedIndicator.waitFor({ state: "attached" });
+  assert(await blockedMedia.evaluate(() => {
+    try { localStorage.getItem("test"); } catch (error) { return error.name === "SecurityError"; }
+    return false;
+  }));
+  const beforeBlocked = await extensionData();
+  await blockedMedia.press("d");
+  await blockedIndicator.waitFor();
+  assert.equal(await blockedMedia.evaluate(video => video.playbackRate), 1.1);
+  await blockedIndicator.waitFor(hidden);
+  await blockedMedia.press("w");
+  await blockedIndicator.waitFor();
+  assert.deepEqual(await extensionData(), beforeBlocked);
+  console.log("Per-site storage, independent scopes, visibility shortcut, brief feedback and reset passed");
+
   await visit();
   await options.bringToFront();
   for (const index of [1, 10, 11]) await clear(index);
@@ -245,8 +441,6 @@ async function test(browser, folder) {
     await press(key);
     await expectSpeed(rate);
   }
-  await press("w");
-  await indicator.waitFor({ state: "hidden" });
   await press("w");
   await indicator.waitFor();
   await indicator.hover();
@@ -321,18 +515,21 @@ async function test(browser, folder) {
   });
   const audio = page.locator("#audio vsc-controller");
   await audio.waitFor({ state: "attached" });
+  await press("w");
+  await indicator.waitFor();
+  await audio.locator(".draggable").waitFor();
   await press("d");
   assert.equal(await page.locator("audio").evaluate(audio => audio.playbackRate), 1.2);
   await options.bringToFront();
   await options.locator("#tab-settings").click();
   await options.locator("#audioBoolean").uncheck();
-  await options.locator("#rememberSpeed").check();
+  await chooseScope("speedScope", "global");
   await save();
   await page.bringToFront();
   await audio.waitFor({ state: "detached" });
   await press("d");
   await expectSpeed(1.3);
-  await options.waitForFunction(async () => (await chrome.storage.local.get())["videospeed.lastSpeed"] === 1.3);
+  assert.equal((await extensionData())["videospeed.lastSpeed"], 1.3);
   await visit("other.test/");
   await expectSpeed(1.3);
   await popup.bringToFront();
@@ -354,6 +551,7 @@ async function test(browser, folder) {
   await save();
   await page.bringToFront();
   await expectSpeed(1.75);
+  await feedback();
   await visit("i.imgur.com/");
   await expectSpeed(1.3);
   for (const host of ["meet.google.com", "teams.microsoft.com"]) {
@@ -390,6 +588,8 @@ async function test(browser, folder) {
     document.body.append(host);
   });
   const nested = page.locator("test-player vsc-controller");
+  await nested.locator(".draggable").waitFor({ state: "attached" });
+  await press("w");
   await nested.locator(".draggable").waitFor();
   assert.equal(await nested.evaluate(node => getComputedStyle(node).position), "absolute");
   await press("d");
@@ -398,6 +598,8 @@ async function test(browser, folder) {
   await page.waitForFunction(() => !window.playerRoot.querySelector("vsc-controller"));
   assert.equal(await page.evaluate(() => window.playerRoot.adoptedStyleSheets.length), 0);
   const frame = await embed();
+  await frame.locator("vsc-controller .draggable").waitFor({ state: "attached" });
+  await frame.locator("video").press("w");
   await frame.locator("vsc-controller .draggable").waitFor();
   await frame.locator("vsc-controller .draggable").hover();
   await frame.locator('vsc-controller button[data-action="faster"]').click();
@@ -409,7 +611,7 @@ async function test(browser, folder) {
     const file = join(folder, "local.html");
     writeFileSync(file, '<div class="player"><video controls src="30.webm"></video></div>');
     await page.goto(pathToFileURL(file).href);
-    await indicator.waitFor();
+    await indicator.waitFor({ state: "attached" });
     await press("d");
     await expectSpeed(1.1);
     console.log("Local file playback passed");
@@ -417,6 +619,10 @@ async function test(browser, folder) {
     console.log("The browser has file access disabled for unpacked extensions");
   }
 
+  await options.bringToFront();
+  await options.locator("#tab-settings").click();
+  await options.locator("#rememberSpeed").uncheck();
+  await save();
   // Compare the decoded presentation timestamp, not the requested seek time.
   const stepped = async (keys, milliseconds) => {
     for (const key of keys) await press(key);
@@ -527,7 +733,7 @@ async function test(browser, folder) {
   await visit("player.vimeo.com/");
   assert.equal(await overlayHeight(), 0);
   await visit("www.netflix.com/watch/one", false);
-  await page.locator("vsc-controller .draggable").waitFor();
+  await page.locator("vsc-controller .draggable").waitFor({ state: "attached" });
   await page.evaluate(() => {
     window.seeks = [];
     const videoPlayer = {
@@ -571,9 +777,87 @@ async function test(browser, folder) {
     ]);
     await press("d");
     await expectSpeed(1.1);
+    await page.locator(".player").evaluate(player => player.classList.add("ytp-autohide"));
+    await indicator.waitFor(hidden);
+    await press("w");
+    await indicator.waitFor();
+    await press("w");
+    assert(await indicator.isHidden());
+    await press("s");
+    await feedback();
   }
   assert.deepEqual(errors, []);
   console.log("Typing, native player handlers and YouTube shortcuts passed");
+}
+
+async function testPrivateMemory(browser) {
+  // Grant access only in this test's temporary profile. Chromium reloads
+  // the unpacked extension when this switch changes.
+  const manager = await browser.newPage();
+  await manager.goto("chrome://extensions/?id=" + id);
+  const developer = manager.locator("extensions-toolbar #devMode");
+  if (!await developer.evaluate(node => node.checked)) await developer.click();
+  const reload = browser.waitForEvent("serviceworker");
+  await manager.locator("#allow-incognito").click();
+  await reload;
+  const options = await browser.newPage();
+  await options.goto(settingsURL + "videospeed/index.html");
+  assert(await options.evaluate(() => chrome.extension.isAllowedIncognitoAccess()));
+  const setScope = scope => options.evaluate(scope => chrome.storage.local.set({
+    "videospeed.speedScope": scope, "videospeed.visibilityScope": scope,
+    "videospeed.rememberSpeed": true, "videospeed.startHidden": true,
+    "videospeed.lastSpeed": 1.45, "videospeed.lastHidden": false
+  }), scope);
+  const openWindow = async () => {
+    const opened = browser.waitForEvent("page");
+    const win = await options.evaluate(() => chrome.windows.create({ incognito: true, url: "about:blank" }));
+    assert(win.incognito);
+    return await opened;
+  };
+  const visit = async (tab, host, rate, shown) => {
+    await tab.goto("https://" + host + "/");
+    const indicator = tab.locator("vsc-controller .draggable");
+    await indicator.waitFor({ state: "attached" });
+    assert.equal(await tab.locator("video").evaluate(node => node.playbackRate), rate);
+    assert.equal(await indicator.isVisible(), shown);
+  };
+  const session = () => options.evaluate(() => chrome.storage.session.get(null));
+  await setScope("site");
+  const normal = await browser.newPage();
+  await visit(normal, "shared.test", 1, false);
+  await normal.keyboard.press("d");
+  await normal.keyboard.press("w");
+  const first = await openWindow();
+  await visit(first, "shared.test", 1, false);
+  await first.keyboard.press("s");
+  await first.keyboard.press("w");
+  const second = await openWindow();
+  await visit(second, "shared.test", 1.8, true);
+  await visit(normal, "shared.test", 1.1, true);
+  assert.deepEqual(await session(), {});
+
+  await setScope("global");
+  await visit(normal, "normal.test", 1.45, true);
+  await visit(first, "private.test", 1, false);
+  await first.keyboard.press("d");
+  await first.keyboard.press("w");
+  await second.locator("vsc-controller[data-vsc-visibility=show]").waitFor({ state: "attached" });
+  await visit(second, "another.test", 1.1, true);
+  assert.deepEqual(await session(), { "videospeed.lastSpeed": 1.1, "videospeed.lastHidden": false });
+  assert.deepEqual(await first.evaluate(() => ({ ...localStorage })), {});
+  await first.close();
+  await second.keyboard.press("w");
+  await visit(normal, "normal.test", 1.45, true);
+  assert.equal((await session())["videospeed.lastHidden"], true);
+  await second.close();
+  for (let i = 0; i < 50 && Object.keys(await session()).length; i++) await options.waitForTimeout(50);
+  assert.deepEqual(await session(), {});
+  const fresh = await openWindow();
+  await visit(fresh, "another.test", 1, false);
+  await setScope("site");
+  await visit(fresh, "shared.test", 1, false);
+  await fresh.close();
+  console.log("Private per-site and global choices are isolated and expire with the last private window");
 }
 
 async function run() {
@@ -586,6 +870,7 @@ async function run() {
   });
   try {
     await test(browser, folder);
+    await testPrivateMemory(browser);
   } finally {
     await browser.close();
     rmSync(folder, { recursive: true, force: true });

@@ -2,6 +2,8 @@ const $ = selector => document.querySelector(selector);
 const { VSC } = window;
 const { displayKeyFromCode, BLACKLISTED_CODES, KEYCODE_TO_CODE, wheelInputFromEvent, isTouchpadScroll } = VSC.Constants;
 const preferences = ["audioBoolean", "rememberSpeed", "startHidden", "exclusiveKeys"];
+const scopes = ["speedScope", "visibilityScope"];
+const selectedScope = key => $("#" + key + " input:checked").value;
 const numbers = ["controllerOpacity", "controllerButtonSize", "logLevel"];
 const defaults = videoSpeed.defaults.keyBindings;
 const emptyKey = { code: null, key: null, keyCode: null, displayKey: null };
@@ -28,6 +30,7 @@ navigator.keyboard?.getLayoutMap?.().then(map => {
   for (const field of document.querySelectorAll(".customKey")) {
     if (field !== document.activeElement) field.value = formatKey(field.binding);
   }
+  if (saved) showVisibilityShortcut(saved.keyBindings);
 }).catch(() => {});
 
 function statusMessage(message, error = false) {
@@ -223,8 +226,32 @@ function highlightCSS() {
   $("#cssValidation").textContent = validateCSS(css);
 }
 
+function updateScopes() {
+  const remember = $("#rememberSpeed").checked;
+  $("#speedScope").disabled = !remember;
+  const speedHint = selectedScope("speedScope") === "site"
+    ? "Use your last speed on each site."
+    : "Use one speed across all sites.";
+  $("#speedHint").textContent = remember ? speedHint : "Let the site choose the speed.";
+  $("#visibilityDefault").textContent = selectedScope("visibilityScope") === "site"
+    ? "Applies to new sites until you use the shortcut there."
+    : "Applies until you save a global choice with the shortcut.";
+}
+
+function showVisibilityShortcut(bindings) {
+  const key = bindings.filter(item => item.action === "display").map(formatKey).find(Boolean);
+  $("#visibilityShortcut").hidden = !key;
+  $("#visibilityShortcut kbd").textContent = key ?? "";
+  $("#unassignedVisibility").hidden = Boolean(key);
+}
+
 function render(settings) {
   for (const key of preferences) $("#" + key).checked = settings[key];
+  for (const key of scopes) {
+    for (const radio of $("#" + key).elements) radio.checked = radio.value === settings[key];
+  }
+  updateScopes();
+  showVisibilityShortcut(settings.keyBindings);
   for (const key of numbers) $("#" + key).value = settings[key];
   $("#controllerCSS").value = settings.customCSS;
   highlightCSS();
@@ -244,6 +271,7 @@ function collect() {
   }
   const values = { customCSS: $("#controllerCSS").value };
   for (const key of preferences) values[key] = $("#" + key).checked;
+  for (const key of scopes) values[key] = selectedScope(key);
   for (const key of numbers) values[key] = Number($("#" + key).value);
   values.keyBindings = Array.from($("#shortcuts-container").children, row => {
     const select = row.querySelector("select");
@@ -321,6 +349,8 @@ function importProfile(data) {
     if (Object.hasOwn(data, key)) profile[key] = data[key];
   }
   if (!["enabled", ...preferences].every(key => typeof profile[key] === "boolean") ||
+      !scopes.every(key => ["site", "global"].includes(profile[key])) ||
+      (profile.lastHidden !== null && typeof profile.lastHidden !== "boolean") ||
       !numbers.every(key => Number.isFinite(profile[key])) ||
       !Number.isInteger(profile.schemaVersion) || !Number.isInteger(profile.defaultLogLevel) ||
       profile.controllerOpacity < 0 || profile.controllerOpacity > 1 || profile.controllerButtonSize < 1 ||
@@ -354,6 +384,9 @@ $("#enabled").addEventListener("change", async event => {
   }
 });
 $("main").addEventListener("input", changed);
+$("#rememberSpeed").addEventListener("change", updateScopes);
+$("#speedScope").addEventListener("change", updateScopes);
+$("#visibilityScope").addEventListener("change", updateScopes);
 $("#add").addEventListener("click", () => {
   addBinding().querySelector("select").focus();
   changed();
@@ -390,11 +423,21 @@ $("#save").addEventListener("click", () => {
     reportError(error);
   }
 });
-$("#restore").addEventListener("click", () => {
-  store({ ...videoSpeed.defaults, enabled: ttweaks.catalog.videospeed.enabled }, "Defaults restored").catch(reportError);
+$("#restore").addEventListener("click", async () => {
+  try {
+    await ttweaks.storage.session?.remove(["videospeed.lastSpeed", "videospeed.lastHidden"]);
+    await store({
+      ...videoSpeed.defaults,
+      enabled: ttweaks.catalog.videospeed.enabled,
+      siteRevision: saved.siteRevision + 1
+    }, "Defaults restored");
+  } catch (error) {
+    reportError(error);
+  }
 });
 $("#export").addEventListener("click", () => {
-  const profile = { ...saved, lastSpeed: saved.rememberSpeed ? saved.lastSpeed : null };
+  const { siteRevision, ...profile } = saved;
+  if (!profile.rememberSpeed) profile.lastSpeed = null;
   const blob = new Blob([JSON.stringify(profile, null, 2)], { type: "application/json" });
   const link = document.createElement("a");
   link.download = "videospeed-settings.json";
@@ -417,14 +460,14 @@ $("#importFile").addEventListener("change", async event => {
 
 let lastBindings;
 videoSpeed.observe(settings => {
-  // Reuse the mapped rows when only the toggle or remembered speed changed.
+  // A player remembering a choice must not interrupt a shortcut edit.
   const bindings = settings.keyBindings;
   settings.keyBindings = bindings === lastBindings ? saved.keyBindings : builtInBindings(bindings);
   lastBindings = bindings;
   $("#enabled").checked = settings.enabled;
   $("#enabled").disabled = $("#save").disabled = false;
   const edited = saved && Object.keys(settings).some(key =>
-    !["enabled", "lastSpeed"].includes(key) && settings[key] !== saved[key]);
+    !["enabled", "lastSpeed", "lastHidden"].includes(key) && settings[key] !== saved[key]);
   if (!saved || (edited && !dirty)) render(settings);
   saved = settings;
 }).catch(reportError);

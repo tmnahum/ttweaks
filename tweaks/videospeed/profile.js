@@ -4,10 +4,13 @@ const videoSpeed = {
   defaults: {
     schemaVersion: 1,
     lastSpeed: null,
-    rememberSpeed: false,
+    lastHidden: null,
+    rememberSpeed: true,
+    speedScope: "site",
+    visibilityScope: "site",
     exclusiveKeys: false,
     audioBoolean: true,
-    startHidden: false,
+    startHidden: true,
     controllerOpacity: 0.3,
     controllerButtonSize: 14,
     customCSS: "",
@@ -37,7 +40,9 @@ const videoSpeed = {
   },
 
   observe(render) {
-    return ttweaks.observe("videospeed", render, this.defaults);
+    // Reset can invalidate old site choices without keeping a list of
+    // origins. This local counter is never part of a portable profile.
+    return ttweaks.observe("videospeed", render, { ...this.defaults, siteRevision: 0 });
   },
 
   // Write only the fields being edited. A speed change in a playing tab
@@ -45,7 +50,7 @@ const videoSpeed = {
   save(changes) {
     const values = {};
     for (const [name, value] of Object.entries(changes)) {
-      if (name === "enabled" || Object.hasOwn(this.defaults, name)) {
+      if (name === "enabled" || name === "siteRevision" || Object.hasOwn(this.defaults, name)) {
         values["videospeed." + name] = value;
       }
     }

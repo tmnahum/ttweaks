@@ -18,15 +18,35 @@ Choose Start collapsed (the default) or Start expanded for each new video.
   with recommendations visible. Reopening preserves your filter selection.
 
 **All sites · Video Speed Controller** adds a draggable speed indicator to
-HTML5 video and audio players. Hover for seek and speed buttons, double-click
-to reset, or use the keyboard shortcuts. The switch is on by default.
-Turning it off removes the controls and shortcuts from open tabs.
+HTML5 video and audio players. The controller is enabled and starts hidden.
+Press **W** to show or hide it. Hover for seek and speed buttons or double-click
+to reset. Turning the tweak off removes the controls and shortcuts from open tabs.
 
 Open **Controller settings** in its own tab to edit keyboard and wheel
-shortcuts, audio support, remembered speed, startup visibility and exclusive
+shortcuts, audio support, remembered speed, controller visibility and exclusive
 shortcuts. **Advanced** includes site rules, appearance, custom CSS and log
 level. Use the menu beside **Save** to import or export JSON, or restore
 the bundled profile. These actions only affect the controller.
+
+Playback speed and visibility each default to **Per site**. Switch either
+to **Global** to share one choice across sites. Switching back restores
+your per-site choices.
+
+- **Remember playback speed** starts new pages at your last chosen speed.
+  A speed in a matching site rule takes priority. Turn remembering off to
+  leave the starting speed to the player when no rule sets it.
+- **Start hidden** applies until you use the Show/hide shortcut. Uncheck
+  it to start visible on new sites. While hidden, the indicator briefly shows
+  the speed after you change it or edit controller settings. Press **W** during
+  that feedback to keep the controller visible.
+
+Per-site choices use the player origin’s `localStorage`. The site can read,
+change or clear them. Embedded players may have separate storage. If storage
+is blocked, choices last for the current page. The extension keeps no list
+of sites you visit. In private browsing, both per-site and global choices are
+separate from normal browsing and expire when the last private window closes.
+Exports omit per-site and private choices. Reset to defaults makes the
+controller ignore old per-site choices. Clearing site data removes them.
 
 All 13 built-in shortcuts stay in the list. A reset arrow appears only on changed
 rows and restores the original key and value. **×** clears the key and keeps
@@ -38,7 +58,7 @@ the value. Choose **Save** to apply the changes. Extra shortcuts added with
 | A / D | Slow down / speed up by 0.1× |
 | Z / X | Go back / forward 10 seconds |
 | E / S | Toggle normal speed (1×) / preferred speed (1.8×) |
-| W | Show or hide the controller |
+| W | Show or hide the controller and remember the choice |
 | Q / R | Set a marker / jump to the marker |
 | Comma / period | Previous / next video frame |
 | Backslash or backquote | Pause or resume |
@@ -85,6 +105,8 @@ Chromium binary that supports unpacked extensions, run `node tests/youtube.cjs`
 and `node tests/videospeed.cjs`. The latter uses FFmpeg with libvpx to create
 temporary fixed-rate and variable-rate videos. Set `FFMPEG` if the executable
 is outside your PATH. The tests use local fixtures and temporary profiles.
+The controller test enables incognito access only in its temporary profile
+to check isolation and cleanup across private windows.
 
 ## Add a tweak
 

@@ -71,6 +71,25 @@ section + section { margin-top: 16px; }
 .preference { align-items: flex-start; justify-content: flex-start; margin: 16px 0 0; gap: 10px; cursor: pointer; }
 .preference span { font-weight: 600; color: inherit; }
 small { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; font-weight: 400; }
+.scope {
+  display: flex;
+  margin: 10px 0 0;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--muted) 7%, var(--card));
+}
+#speedScope { margin-left: 27px; }
+.scope label { position: relative; flex: 1; margin: 0; }
+.scope input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.scope input:disabled { cursor: default; }
+.scope span { flex: 1; text-align: center; font-weight: 600; padding: 5px 8px; border-radius: 5px; }
+.scope input:checked + span { background: var(--card); color: var(--accent); box-shadow: 0 1px 3px #10182526; }
+.scope input:focus-visible + span { outline: 2px solid var(--accent); }
+.preference + p { margin-top: 12px; }
+@media (forced-colors: active) {
+  .scope input:checked + span { border: 1px solid Highlight; }
+}
 .field { margin-top: 14px; font-size: 13px; font-weight: 600; }
 .field input, .field select { width: 96px; font-weight: 400; }
 .binding, .site-rule { display: grid; align-items: center; gap: 8px; padding: 4px 0; }

@@ -1,5 +1,5 @@
 // Use VSC's player, speed arbitration and site handlers directly in the
-// isolated content script. No settings or storage bridge is exposed to pages.
+// isolated content script. Only per-site choices use the page's own storage.
 {
   const { VSC } = window;
   const { stateManager, siteHandlerManager, logger } = VSC;
@@ -24,6 +24,20 @@
   }
 
   class Actions extends VSC.ActionHandler {
+    runAction(action, value, event) {
+      // One shortcut toggles the saved state once, even with multiple
+      // players or while a speed change is temporarily showing the badge.
+      if (action === "display") {
+        if (!event?.repeat) this.config.toggleVisibility();
+        return;
+      }
+      super.runAction(action, value, event);
+    }
+
+    flashController(controller, duration = 650) {
+      super.flashController(controller, duration);
+    }
+
     executeAction(action, value, media, event, options) {
       if (isFrameAction(action)) {
         media.vsc.frames?.step(action === "nextFrame" ? 1 : -1, event, this.config.settings.exclusiveKeys);
@@ -41,12 +55,20 @@
       return super.initializeControls();
     }
 
+    updateVisibility() {
+      // VSC's explicit "hide" blocks flashes. Use its resting hidden
+      // class instead, and pin visible players through site autohide.
+      if (this.config.settings.startHidden) this.div.classList.add("vsc-hidden");
+      else super.updateVisibility();
+      if (this.div.classList.contains("vsc-hidden")) delete this.div.dataset.vscVisibility;
+      else this.div.dataset.vscVisibility = "show";
+    }
+
     updateAppearance() {
-      const { startHidden, controllerOpacity, controllerButtonSize } = this.config.settings;
-      this.div.classList.toggle("vsc-hidden", startHidden);
-      this.updateVisibility();
+      const { controllerOpacity, controllerButtonSize } = this.config.settings;
       const shadow = this.div.shadowRoot;
-      shadow.querySelector("#controller").style.opacity = controllerOpacity;
+      // The shadow stylesheet otherwise pins flashes to the initial opacity.
+      shadow.querySelector("#controller").style.setProperty("opacity", controllerOpacity, "important");
       const controls = shadow.querySelector("#controls");
       controls.style.fontSize = controls.style.lineHeight =
         this.speedIndicator.style.fontSize = controllerButtonSize + "px";
@@ -54,6 +76,7 @@
 
     setupEventHandlers() {
       super.setupEventHandlers();
+      this.updateVisibility();
       if (this.video.tagName === "VIDEO") this.frames = new VideoFrameStepper(this.video);
     }
 
@@ -74,11 +97,7 @@
       (_, domain, selector, body) => domain === hostname ? selector.trim() + " {" + body + "}" : "");
   }
 
-  function start({ initialSpeed, ...preferences }, remembered) {
-    const settings = {
-      ...preferences,
-      lastSpeed: initialSpeed ?? (preferences.rememberSpeed ? VSC.normalizeSpeed(remembered) : null)
-    };
+  function start({ initialSpeed, ...settings }, previousPlayers) {
     const styles = new CSSStyleSheet();
     const roots = new WeakMap();
     const updateStyles = () => styles.replaceSync(forSite(VSC.controllerCSS + "\n" + settings.customCSS));
@@ -102,7 +121,11 @@
       },
       persistAuthority(lastSpeed) {
         settings.lastSpeed = lastSpeed;
-        if (settings.rememberSpeed) videoSpeed.save({ lastSpeed }).catch(console.error);
+        playbackMemory.speed = lastSpeed;
+      },
+      toggleVisibility() {
+        setHidden(!settings.startHidden);
+        playbackMemory.hidden = settings.startHidden;
       }
     };
     logger.setVerbosity(settings.logLevel);
@@ -115,9 +138,25 @@
     const media = new VSC.MediaElementObserver(config, siteHandlerManager);
     const mutations = new VSC.VideoMutationObserver(config, attach, detach, media, scan);
     const waiting = new Set();
+    let initialized = false;
     let stopped = false;
     let scanning = false;
     let rescan = false;
+
+    function setHidden(hidden) {
+      if (settings.startHidden === hidden) return;
+      settings.startHidden = hidden;
+      for (const { controller } of stateManager.controllers.values()) {
+        clearTimeout(controller.div.flashTimer);
+        controller.div.flashTimer = undefined;
+        controller.div.classList.remove("vsc-show");
+        controller.updateVisibility();
+      }
+    }
+
+    function refreshVisibility() {
+      if (initialized) setHidden(playbackMemory.hidden);
+    }
 
     function onLoaded(event) {
       waiting.delete(event.target);
@@ -135,7 +174,14 @@
       }
       if (waiting.delete(element)) element.removeEventListener("loadeddata", onLoaded);
       try {
-        new Controller(element, element.parentNode, config, actions, media.shouldStartHidden(element));
+        // Leave site storage untouched on pages without playable media.
+        if (!initialized) {
+          settings.lastSpeed = initialSpeed ?? playbackMemory.speed;
+          settings.startHidden = playbackMemory.hidden;
+          initialized = true;
+        }
+        const controller = new Controller(element, element.parentNode, config, actions, media.shouldStartHidden(element));
+        if (previousPlayers?.delete(element) && settings.startHidden) actions.flashController(controller.div);
       } catch (error) {
         detach(element);
         logger.error("Unable to attach controller: " + error.message);
@@ -180,14 +226,16 @@
 
     return {
       siteSpeed: initialSpeed,
+      refreshVisibility,
       // Keep the existing controllers, including their markers, positions,
       // speed history and pending frame steps, when editing preferences.
-      update({ initialSpeed, ...next }) {
-        const appearance = ["startHidden", "controllerOpacity", "controllerButtonSize"]
+      update({ initialSpeed, startHidden, ...next }) {
+        const appearance = ["controllerOpacity", "controllerButtonSize"]
           .some(name => settings[name] !== next[name]);
         const audioChanged = next.audioBoolean !== settings.audioBoolean;
         const cssChanged = next.customCSS !== settings.customCSS;
         Object.assign(settings, next);
+        refreshVisibility();
         logger.setVerbosity(settings.logLevel);
         if (cssChanged) updateStyles();
         if (audioChanged) {
@@ -199,8 +247,9 @@
             }
           }
         }
-        if (appearance) {
-          for (const { controller } of stateManager.controllers.values()) controller.updateAppearance();
+        for (const { controller } of stateManager.controllers.values()) {
+          if (appearance) controller.updateAppearance();
+          if (settings.startHidden) actions.flashController(controller.div);
         }
       },
       stop() {
@@ -215,14 +264,8 @@
     };
   }
 
-  let session, previous;
-  function configure(stored) {
-    const { lastSpeed, ...profile } = stored;
-    // Only read a remembered speed when starting a session. A write from
-    // another player or tab must not change this tab's speed or markers.
-    const signature = JSON.stringify(profile);
-    if (signature === previous) return;
-    previous = signature;
+  let session;
+  function configure(profile) {
     const ancestors = Array.from(location.ancestorOrigins ?? []);
     if (!ancestors.length && window !== window.top && document.referrer) {
       ancestors.push(new URL(document.referrer).origin);
@@ -233,9 +276,14 @@
       session.update(resolved);
       return;
     }
+    // A site speed edit rebuilds existing controllers. Acknowledge the
+    // edit on those players only, keeping ordinary page loads silent.
+    const previousPlayers = session && resolved ? new WeakSet(stateManager.getControlledElements()) : null;
     session?.stop();
-    session = resolved ? start(resolved, lastSpeed) : null;
+    session = resolved ? start(resolved, previousPlayers) : null;
   }
 
-  if (document instanceof HTMLDocument) videoSpeed.observe(configure).catch(console.error);
+  if (document instanceof HTMLDocument) {
+    playbackMemory.observe(configure, () => session?.refreshVisibility()).catch(console.error);
+  }
 }

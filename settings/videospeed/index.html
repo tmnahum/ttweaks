@@ -55,16 +55,30 @@
           </label>
           <label class="preference">
             <input id="rememberSpeed" type="checkbox">
-            <span>Remember playback speed<small>Use the last speed you chose for new videos across tabs and sessions.</small></span>
+            <span>Remember playback speed<small id="speedHint"></small></span>
           </label>
-          <label class="preference">
-            <input id="startHidden" type="checkbox">
-            <span>Hide controller by default<small>Show it briefly when you change speed or use the display shortcut to keep it visible.</small></span>
-          </label>
+          <fieldset class="scope" id="speedScope" aria-label="Remember playback speed">
+            <label><input type="radio" name="speedScope" value="site"><span>Per site</span></label>
+            <label><input type="radio" name="speedScope" value="global"><span>Global</span></label>
+          </fieldset>
           <label class="preference">
             <input id="exclusiveKeys" type="checkbox">
             <span>Exclusive keyboard shortcuts<small>Prevent sites from also handling controller shortcuts when possible.</small></span>
           </label>
+        </section>
+        <section>
+          <h2>Controller visibility</h2>
+          <p id="visibilityShortcut">Use <kbd>W</kbd> to show or hide the controller. Your choice is saved.</p>
+          <p id="unassignedVisibility" hidden>Assign a Show/hide controller shortcut to save a visibility choice.</p>
+          <fieldset class="scope" id="visibilityScope" aria-label="Remember controller visibility">
+            <label><input type="radio" name="visibilityScope" value="site"><span>Per site</span></label>
+            <label><input type="radio" name="visibilityScope" value="global"><span>Global</span></label>
+          </fieldset>
+          <label class="preference">
+            <input id="startHidden" type="checkbox">
+            <span>Start hidden<small id="visibilityDefault"></small></span>
+          </label>
+          <p>When hidden, the controller flashes briefly after speed or settings changes.</p>
         </section>
         <section>
           <h2>Frame stepping</h2>
@@ -136,7 +150,17 @@
       </details>
       <details>
         <summary>Which speed will a new video use?</summary>
-        <p>A matching site speed takes priority when you open a page. Otherwise, Remember playback speed applies your last choice across visits. With remembering off, the site chooses the starting speed. Changes carry over as new players load on the same page.</p>
+        <p>A site rule with a speed takes priority when you open a page. Otherwise, Per site uses the last speed you chose on that site. Global uses one speed across sites. With no saved speed or remembering off, the site chooses. Changes carry over as new players load on the same page.</p>
+      </details>
+      <details>
+        <summary>How do I keep the controller visible?</summary>
+        <p>Press the Show/hide controller shortcut (<kbd>W</kbd> by default), even while the speed is briefly visible. Press it again to hide the controller. This choice overrides Start hidden. Changing speed never changes your visibility choice.</p>
+        <p>Per site remembers a separate choice for each website. Global shares one choice across websites. You can switch back to your previous choices at any time, independently of playback speed.</p>
+      </details>
+      <details>
+        <summary>Where are my choices saved?</summary>
+        <p>Per site saves your choices in the player site’s local storage. The site can read, change or clear them. Embedded players may have their own storage. Clearing site data removes the choices. If storage is blocked, they last only for the current page.</p>
+        <p>Global keeps one value in the extension for each setting you choose to share. ttweaks keeps no list of the sites you visit. Private windows share separate, temporary choices that expire when the last private window closes.</p>
       </details>
       <details>
         <summary>How do I change the controller position on a particular site?</summary>
@@ -147,12 +171,12 @@
       </details>
       <details>
         <summary>Why is the indicator missing?</summary>
-        <p>Check the main switch, site rules and Hide controller by default. Reload a tab opened before installation. Audio support controls audio players. Live camera streams and looping muted previews without controls are skipped.</p>
+        <p>The controller starts hidden on new sites. Try the Show/hide controller shortcut (<kbd>W</kbd> by default), then check the main switch and site rules. Reload a tab opened before installation. Audio support controls audio players. Live camera streams and looping muted previews without controls are skipped.</p>
         <p>For local files or private windows, open your browser’s extension manager and give ttweaks access to file URLs or private browsing. Some protected or live videos cannot report individual frame times or seek.</p>
       </details>
       <details>
         <summary>Can I transfer my settings?</summary>
-        <p>Open the menu next to Save to import or export a Video Speed Controller JSON file. Reset restores the ttweaks profile. Other tweaks keep their settings.</p>
+        <p>Open the menu next to Save to import or export a Video Speed Controller JSON file. Per-site and private choices stay out of the file. Reset to defaults restores the controller profile and makes it ignore previous site choices. Other tweaks keep their settings.</p>
       </details>
       <footer>Adapted from <a href="https://github.com/igrigorik/videospeed" target="_blank" rel="noopener">Video Speed Controller</a> by Ilya Grigorik under the <a href="../../tweaks/videospeed/vendor/LICENSE">MIT license</a>. <a href="https://github.com/tmnahum/ttweaks/issues" target="_blank" rel="noopener">Send feedback</a></footer>
     </section>

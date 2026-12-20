@@ -4,6 +4,10 @@
   "version": "1.1.1",
   "description": "Small, configurable tweaks for your favorite websites.",
   "permissions": ["storage"],
+  "background": {
+    "service_worker": "tweaks/videospeed/private.js",
+    "scripts": ["tweaks/videospeed/private.js"]
+  },
   "action": {
     "default_title": "ttweaks settings",
     "default_popup": "settings/index.html"
@@ -35,6 +39,7 @@
         "tweaks/videospeed/vendor/common.js",
         "tweaks/videospeed/vendor/engine.js",
         "tweaks/videospeed/frames.js",
+        "tweaks/videospeed/memory.js",
         "tweaks/videospeed/controller.js"
       ],
       "run_at": "document_idle"
