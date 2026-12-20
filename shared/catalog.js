@@ -17,7 +17,7 @@ const ttweaks = {
     "youtube.none": {
       site: "YouTube",
       title: "None filter for related videos",
-      description: "Add None before YouTube’s filters.",
+      description: "Add None before YouTube’s filters, or None and Related when filters are missing.",
       enabled: false
     }
   },

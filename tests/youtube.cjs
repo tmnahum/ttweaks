@@ -25,12 +25,27 @@ async function test() {
     await page.goto("https://www.youtube.com/watch?v=one");
     const button = page.locator(".ytrc-toggle");
     const none = page.locator(".ytrc-none");
+    const related = page.getByRole("button", { name: "Related", exact: true });
     const videos = page.locator("#list");
     const promo = page.locator("#promo");
     const queue = page.locator("#queue");
     const hidden = { state: "hidden" };
+    async function navigate(url) {
+      await page.evaluate(url => {
+        history.pushState({}, "", url);
+        window.dispatchEvent(new Event("yt-navigate-finish"));
+        return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      }, url);
+    }
     const box = await button.boundingBox();
     assert(Math.abs(box.x + box.width / 2 - 208) < 1);
+    await navigate("/");
+    assert(!await videos.isVisible());
+    await page.locator("ytd-watch-flexy").evaluate(node => node.hidden = true);
+    await button.waitFor({ state: "detached" });
+    await navigate("/watch?v=one");
+    await page.locator("ytd-watch-flexy").evaluate(node => node.hidden = false);
+    await button.waitFor();
     await settings.goto("chrome-extension://" + id + "/settings/index.html");
     const toggles = settings.locator("article input[role=switch]");
     assert.equal(await settings.locator("article").nth(1).locator("select").count(), 0);
@@ -38,16 +53,23 @@ async function test() {
     await toggles.nth(1).check();
     await toggles.first().uncheck();
     await button.waitFor(hidden);
+    await none.waitFor();
+    await videos.waitFor(hidden);
+    assert.equal(await related.getAttribute("aria-pressed"), "false");
+    await related.click();
     await videos.waitFor();
-    assert.equal(await none.count(), 0);
+    assert.equal(await related.getAttribute("aria-pressed"), "true");
+    await none.click();
+    await videos.waitFor(hidden);
     assert.equal(await page.locator(".ytrc-all").count(), 0);
     await toggles.first().check();
     await button.click();
-    await videos.waitFor();
+    await none.waitFor();
+    await videos.waitFor(hidden);
     assert(await toggles.first().isChecked());
     await button.click();
     await videos.waitFor(hidden);
-    assert.equal(await none.count(), 0);
+    assert.equal(await none.count(), 1);
 
     for (const [bar, chip] of [
       ["yt-related-chip-cloud-renderer", "yt-chip-cloud-chip-renderer"],
@@ -65,6 +87,7 @@ async function test() {
         <${chip}><span>For you</span></${chip}></div></${bar}></header>
         <div id="list">Videos</div>`);
       await page.locator("#chips > .ytrc-none:first-child").waitFor({ state: "attached" });
+      assert.equal(await page.locator(".ytrc-fallback").count(), 0);
       assert(!await none.isVisible());
       assert(!await promo.isVisible());
       assert(await queue.isVisible());
@@ -133,11 +156,19 @@ async function test() {
       window.dispatchEvent(new Event("yt-navigate-finish"));
     });
     await videos.waitFor(hidden);
+    await navigate("/");
+    assert(!await videos.isVisible());
+    await navigate("/watch?v=two");
     await page.locator("#chat").waitFor();
     await page.locator("header").evaluate(header => header.remove());
+    await related.waitFor();
+    await videos.waitFor(hidden);
+    await related.click();
     await videos.waitFor();
-    assert.equal(await none.count(), 0);
+    await none.click();
+    await videos.waitFor(hidden);
     await toggles.nth(1).uncheck();
+    await related.waitFor(hidden);
     await videos.waitFor();
     assert.equal(await none.count(), 0);
     console.log("YouTube sidebar tests passed");

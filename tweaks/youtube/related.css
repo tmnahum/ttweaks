@@ -51,7 +51,12 @@ html[dark] #related .ytrc-bar {
   --ytrc-inverse: var(--yt-spec-text-primary-inverse, #0f0f0f);
 }
 
-#related .ytrc-none {
+#related .ytrc-fallback {
+  display: flex;
+  margin-bottom: 12px;
+}
+
+#related :is(.ytrc-none, .ytrc-related) {
   appearance: none;
   display: inline-flex;
   align-items: center;
@@ -68,11 +73,11 @@ html[dark] #related .ytrc-bar {
   color: var(--ytrc-ink);
 }
 
-#related .ytrc-none:hover {
+#related :is(.ytrc-none, .ytrc-related):hover {
   background: var(--yt-spec-button-chip-background-hover, color-mix(in srgb, var(--ytrc-ink) 12%, var(--ytrc-neutral)));
 }
 
-#related .ytrc-none[aria-pressed="true"] {
+#related :is(.ytrc-none, .ytrc-related)[aria-pressed="true"] {
   background: var(--ytrc-ink);
   color: var(--ytrc-inverse);
 }
@@ -85,7 +90,7 @@ html[dark] #related .ytrc-bar {
   .ytChipShapeActive,
   .ytChipShapeChip[aria-selected="true"],
   :is(yt-chip-view-model, chip-view-model, .ytChipViewModelHost)[selected] .ytChipShapeChip,
-  :is([aria-selected="true"], [aria-pressed="true"]):not(.ytrc-none):not(:has(.ytChipShapeChip, #chip-container))
+  :is([aria-selected="true"], [aria-pressed="true"]):not(.ytrc-none, .ytrc-related):not(:has(.ytChipShapeChip, #chip-container))
 ) {
   background-color: var(--ytrc-neutral) !important;
   color: var(--ytrc-ink) !important;

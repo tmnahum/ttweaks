@@ -33,6 +33,10 @@ function watchRelated(toggle, filter) {
     render();
   });
   const none = makeButton("none", "None", () => selectNone(true));
+  const fallback = document.createElement("div");
+  fallback.className = "ytrc-fallback";
+  const related = makeButton("related", "Related", () => selectNone(false));
+  fallback.append(related);
   button.setAttribute("aria-controls", "related");
 
   function makeButton(name, label, click) {
@@ -50,12 +54,12 @@ function watchRelated(toggle, filter) {
   }
 
   function render() {
-    // Leave results accessible if YouTube provides no native filter row.
     root.classList.toggle("ytrc-closed", !open);
     root.classList.toggle("ytrc-collapsed", Boolean(bar && noneSelected));
     const label = open ? "Hide related videos" : "Show related videos";
     if (button.textContent !== label) button.textContent = label;
     button.setAttribute("aria-expanded", String(open));
+    related.setAttribute("aria-pressed", String(!noneSelected));
     none.setAttribute("aria-pressed", String(noneSelected));
   }
 
@@ -75,6 +79,7 @@ function watchRelated(toggle, filter) {
   function detach() {
     root?.classList.remove("ytrc-closed", "ytrc-collapsed");
     setBar(null);
+    fallback.remove();
     button.remove();
     none.remove();
     root = null;
@@ -85,24 +90,34 @@ function watchRelated(toggle, filter) {
       if (candidate.closest("[hidden]")) continue;
       const first = candidate.querySelector(chips);
       if (!first || first.closest("[hidden]")) continue;
+      fallback.remove();
       setBar(candidate);
       if (none.nextElementSibling !== first) first.before(none);
       return;
     }
-    setBar(null);
-    none.remove();
+    setBar(fallback);
+    if (none.nextElementSibling !== related) related.before(none);
+    const results = root.querySelector("ytd-watch-next-secondary-results-renderer #items") || root;
+    const first = results.firstElementChild === button ? button.nextElementSibling : results.firstElementChild;
+    if (first !== fallback) results.insertBefore(fallback, first);
   }
 
   function update() {
     frame = null;
     const next = location.pathname === "/watch" && new URLSearchParams(location.search).get("v");
+    // YouTube changes the URL before hiding the outgoing watch page.
+    if (!next) {
+      video = null;
+      if (root && (!root.offsetWidth || root.closest("[hidden]"))) detach();
+      return;
+    }
     const changed = video !== next;
     if (changed) {
       video = next;
       open = !toggle || toggle.initial === "expanded";
       noneSelected = Boolean(filter);
     }
-    const active = next && [...document.querySelectorAll("ytd-watch-flexy #related")]
+    const active = [...document.querySelectorAll("ytd-watch-flexy #related")]
       .find(node => node.offsetWidth && !node.closest("[hidden]"));
     if (!active) {
       if (root) detach();

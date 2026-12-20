@@ -16,7 +16,7 @@ Choose None to hide recommendations or any YouTube filter to restore them.
 Each new video starts with None selected, even when the sidebar starts open.
 Reopening the sidebar preserves the selected filter for that video. None
 keeps promotions above the filters visible. Closing the sidebar hides them.
-If YouTube omits the filter row, the button controls the videos directly.
+If YouTube omits the filter row, None hides recommendations and Related shows them.
 
 ## Install for development
 
