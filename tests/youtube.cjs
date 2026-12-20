@@ -18,14 +18,16 @@ async function test() {
     const settings = await browser.newPage();
     await page.route("**/*", route => route.fulfill({
       contentType: "text/html",
-      body: `<ytd-watch-flexy><div id="related" hidden></div><div id="chat">Chat</div>
-        <div id="related" style="width:400px"><section><div id="list">Videos</div></section></div>
+      body: `<ytd-watch-flexy><div id="related" hidden></div><div id="chat">Chat</div><div id="queue">Queue</div>
+        <div id="related" style="width:400px"><div id="promo">Stream the show</div><section><div id="list">Videos</div></section></div>
         </ytd-watch-flexy>`
     }));
     await page.goto("https://www.youtube.com/watch?v=one");
     const button = page.locator(".ytrc-toggle");
     const none = page.locator(".ytrc-none");
     const videos = page.locator("#list");
+    const promo = page.locator("#promo");
+    const queue = page.locator("#queue");
     const hidden = { state: "hidden" };
     const box = await button.boundingBox();
     assert(Math.abs(box.x + box.width / 2 - 208) < 1);
@@ -57,15 +59,20 @@ async function test() {
         window.originalTag = section.querySelector("[selected]");
         window.originalTag.addEventListener("click", () => window.tagClicked = true);
         window.tagClicked = false;
-      }, `<header><${bar}><div id="chips"><${chip} selected>${surface}</${chip}>
+      }, `<header><div id="offer">Watch now</div><${bar}><div id="chips"><${chip} selected>${surface}</${chip}>
         <${chip}><span>For you</span></${chip}></div></${bar}></header>
         <div id="list">Videos</div>`);
       await page.locator("#chips > .ytrc-none:first-child").waitFor({ state: "attached" });
       assert(!await none.isVisible());
+      assert(!await promo.isVisible());
+      assert(await queue.isVisible());
       await button.click();
       await none.waitFor();
       await videos.waitFor(hidden);
       assert.equal(await none.count(), 1);
+      assert(await promo.isVisible());
+      assert(await page.locator("#offer").isVisible());
+      assert(await queue.isVisible());
       const original = page.locator("#chips [selected]");
       assert(await original.evaluate(tag => tag === window.originalTag));
       assert.equal(await original.evaluate(tag => getComputedStyle(tag).backgroundColor), "rgba(0, 0, 0, 0)");
@@ -96,6 +103,16 @@ async function test() {
       await button.click();
       await none.waitFor(hidden);
       await videos.waitFor(hidden);
+      assert(!await promo.isVisible());
+      assert(await queue.isVisible());
+      await button.click();
+      await videos.waitFor();
+      assert.equal(await none.getAttribute("aria-pressed"), "false");
+      await none.click();
+      await videos.waitFor(hidden);
+      assert(await promo.isVisible());
+      await button.click();
+      await none.waitFor(hidden);
       await button.click();
       await none.waitFor();
       assert.equal(await none.getAttribute("aria-pressed"), "true");

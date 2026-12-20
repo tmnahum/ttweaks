@@ -30,7 +30,6 @@ function watchRelated(toggle, filter) {
   let video, root, bar, frame, open, noneSelected;
   const button = makeButton("toggle", "", () => {
     open = !open;
-    if (!open && filter) noneSelected = true;
     render();
   });
   const none = makeButton("none", "None", () => selectNone(true));

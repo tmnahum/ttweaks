@@ -1,8 +1,7 @@
-/* Only the recommendation container is touched. Queue, playlists, chat, and
-   YouTube's other sidebar panels live outside #related and remain visible. */
+/* Closing the sidebar hides all of #related except the toggle. None hides
+   only content after the filter bar or its wrappers, preserving promos above. */
 #related.ytrc-closed > :not(.ytrc-toggle),
-#related.ytrc-collapsed > :not(.ytrc-toggle, .ytrc-bar, :has(.ytrc-bar)),
-#related.ytrc-collapsed :has(.ytrc-bar) > :not(.ytrc-bar, :has(.ytrc-bar)) {
+#related.ytrc-collapsed :is(.ytrc-bar, :has(.ytrc-bar)) ~ * {
   display: none !important;
 }
 
