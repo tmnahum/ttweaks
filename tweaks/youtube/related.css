@@ -1,0 +1,39 @@
+/* Only the recommendation container is touched. Queue, playlists, chat, and
+   YouTube's other sidebar panels live outside #related and remain visible. */
+#related.ytrc-collapsed > :not(.ytrc-toggle) {
+  display: none !important;
+}
+
+#related > .ytrc-toggle {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  border-radius: 2px;
+  box-sizing: border-box;
+  color: var(--yt-spec-text-secondary, #606060);
+  cursor: pointer;
+  display: block;
+  font-family: Roboto, Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  margin: 0 0 12px;
+  padding: 4px 0;
+  text-align: left;
+  text-underline-offset: 3px;
+  width: auto;
+}
+
+#related > .ytrc-toggle:hover {
+  text-decoration: underline;
+}
+
+#related > .ytrc-toggle:focus-visible {
+  outline: 2px solid var(--yt-spec-call-to-action, #065fd4);
+  outline-offset: 2px;
+}
+
+html[dark] #related > .ytrc-toggle,
+html[dark="true"] #related > .ytrc-toggle {
+  color: var(--yt-spec-text-secondary, #aaa);
+}

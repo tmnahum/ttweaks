@@ -1,0 +1,14 @@
+[Container]
+Image=localhost/ttweaks:live
+ContainerName=ttweaks
+User=10001:10001
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=all
+PublishPort=127.0.0.1:32846:8080
+
+[Service]
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

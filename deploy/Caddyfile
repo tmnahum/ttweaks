@@ -1,0 +1,10 @@
+{
+ admin off
+ persist_config off
+}
+:8080 {
+ root * /srv
+ header Cache-Control "no-cache"
+ header /ttweaks.crx Content-Type application/x-chrome-extension
+ file_server
+}

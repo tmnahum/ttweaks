@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "ttweaks",
+  "version": "1.0.0",
+  "description": "Small, configurable tweaks for your favorite websites.",
+  "permissions": ["storage"],
+  "action": {
+    "default_title": "ttweaks settings",
+    "default_popup": "settings/index.html"
+  },
+  "options_ui": {
+    "page": "settings/index.html",
+    "open_in_tab": true
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*", "https://youtube.com/*"],
+      "css": ["tweaks/youtube/related.css"],
+      "js": ["shared/catalog.js", "shared/runtime.js", "tweaks/youtube/related.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "ttweaks@local",
+      "strict_min_version": "109.0"
+    }
+  }
+}
