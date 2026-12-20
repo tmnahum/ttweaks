@@ -4,21 +4,20 @@ const ttweaks = {
     "youtube.related": {
       site: "YouTube",
       title: "Collapse related videos",
-      description: "Add a show/hide button above recommendations on watch pages.",
+      description: "Show or hide recommendations on watch pages.",
       enabled: true,
       settings: {
         initial: {
           label: "When opening a video",
           default: "collapsed",
           choices: { collapsed: "Start collapsed", expanded: "Start expanded" }
+        },
+        mode: {
+          label: "Mode",
+          default: "toggle",
+          choices: { toggle: "Toggle", pill: "Pill", both: "Both" }
         }
       }
-    },
-    "youtube.none": {
-      site: "YouTube",
-      title: "None filter for related videos",
-      description: "Add None before YouTube’s filters, or None and Related when filters are missing.",
-      enabled: false
     }
   },
 
@@ -55,7 +54,17 @@ const ttweaks = {
       }
       if (ready && changed) update();
     });
-    return this.storage.local.get(defaults).then(saved => {
+    return this.storage.local.get({ ...defaults, "youtube.none.enabled": false }).then(async saved => {
+      // Fold the former independent None switch into the shared control.
+      if (id === "youtube.related" && saved["youtube.none.enabled"]) {
+        const migrated = {
+          "youtube.related.mode": saved["youtube.related.enabled"] ? "both" : "pill",
+          "youtube.related.enabled": true,
+          "youtube.none.enabled": false
+        };
+        await this.storage.local.set(migrated);
+        Object.assign(saved, migrated);
+      }
       for (const key of Object.keys(defaults)) values[key] ??= saved[key];
       ready = true;
       update();

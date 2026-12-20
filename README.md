@@ -7,16 +7,15 @@ Reload existing site tabs once after installing or reloading the extension.
 
 ## Included tweaks
 
-**YouTube · Collapse related videos** adds a show/hide button to recommendations
-on watch pages. Each video starts collapsed by default. Choose “Start expanded”
-to reverse that behavior. The tweak leaves playlists, chat and queues alone.
+**YouTube · Collapse related videos** controls recommendations on watch pages.
+Choose Start collapsed (the default) or Start expanded for each new video.
 
-**YouTube · None filter for related videos** adds None before the native filters.
-Choose None to hide recommendations or any YouTube filter to restore them.
-Each new video starts with None selected, even when the sidebar starts open.
-Reopening the sidebar preserves the selected filter for that video. None
-keeps promotions above the filters visible. Closing the sidebar hides them.
-If YouTube omits the filter row, None hides recommendations and Related shows them.
+- **Toggle** (default) adds a button to show or hide the whole sidebar.
+- **Pill** adds None before YouTube’s filters to hide recommendations. Choose
+  a native filter to show them. If no filters are available, choose Related.
+- **Both** applies the starting state to both controls. Starting collapsed
+  closes the sidebar and selects None. Starting expanded opens the sidebar
+  with recommendations visible. Reopening preserves your filter selection.
 
 ## Install for development
 

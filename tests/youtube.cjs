@@ -47,11 +47,19 @@ async function test() {
     await page.locator("ytd-watch-flexy").evaluate(node => node.hidden = false);
     await button.waitFor();
     await settings.goto("chrome-extension://" + id + "/settings/index.html");
-    const toggles = settings.locator("article input[role=switch]");
-    assert.equal(await settings.locator("article").nth(1).locator("select").count(), 0);
-    await settings.evaluate(() => chrome.storage.local.set({ "youtube.none.initial": "expanded" }));
-    await toggles.nth(1).check();
-    await toggles.first().uncheck();
+    const enabled = settings.getByRole("switch");
+    const initial = settings.getByLabel("When opening a video");
+    const mode = settings.getByLabel("Mode");
+    assert.equal(await enabled.count(), 1);
+    assert.equal(await mode.inputValue(), "toggle");
+    await initial.selectOption("expanded");
+    await videos.waitFor();
+    assert.equal(await none.count(), 0);
+    await mode.selectOption("pill");
+    await related.waitFor();
+    assert.equal(await related.getAttribute("aria-pressed"), "true");
+    await videos.waitFor();
+    await initial.selectOption("collapsed");
     await button.waitFor(hidden);
     await none.waitFor();
     await videos.waitFor(hidden);
@@ -62,11 +70,11 @@ async function test() {
     await none.click();
     await videos.waitFor(hidden);
     assert.equal(await page.locator(".ytrc-all").count(), 0);
-    await toggles.first().check();
+    await mode.selectOption("both");
     await button.click();
     await none.waitFor();
     await videos.waitFor(hidden);
-    assert(await toggles.first().isChecked());
+    assert(await enabled.isChecked());
     await button.click();
     await videos.waitFor(hidden);
     assert.equal(await none.count(), 1);
@@ -144,11 +152,14 @@ async function test() {
       assert(!await videos.isVisible());
       await button.click();
     }
-    await settings.locator("article").first().locator("select").selectOption("expanded");
-    await none.waitFor();
-    assert.equal(await none.getAttribute("aria-pressed"), "true");
-    await toggles.first().uncheck();
+    await initial.selectOption("expanded");
+    await videos.waitFor();
+    assert.equal(await none.getAttribute("aria-pressed"), "false");
+    assert.equal(await button.getAttribute("aria-expanded"), "true");
+    await mode.selectOption("pill");
     await button.waitFor(hidden);
+    await initial.selectOption("collapsed");
+    await videos.waitFor(hidden);
     await page.getByText("All", { exact: true }).click();
     await videos.waitFor();
     await page.evaluate(() => {
@@ -167,7 +178,7 @@ async function test() {
     await videos.waitFor();
     await none.click();
     await videos.waitFor(hidden);
-    await toggles.nth(1).uncheck();
+    await enabled.uncheck();
     await related.waitFor(hidden);
     await videos.waitFor();
     assert.equal(await none.count(), 0);

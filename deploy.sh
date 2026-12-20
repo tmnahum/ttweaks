@@ -16,7 +16,7 @@ hosting podman tag "$image:candidate" "$image:live"
 verify_deployment() {
     local file
     for file in deploy/index.html ttweaks.zip ttweaks.crx; do
-        curl -fsS --retry 5 --retry-connrefused --max-time 5 \
+        curl -fsS --retry 5 --retry-all-errors --max-time 5 \
             "http://127.0.0.1:32846/${file##*/}" | cmp - "$file" || return 1
     done
 }

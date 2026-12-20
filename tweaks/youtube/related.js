@@ -1,23 +1,8 @@
-// The outer button gates the entire sidebar. None gates only the results.
-{
-  let toggleOptions, filterEnabled, stop;
-  function configure() {
-    stop?.();
-    stop = toggleOptions || filterEnabled
-      ? watchRelated(toggleOptions, filterEnabled)
-      : undefined;
-  }
-  ttweaks.observe("youtube.related", options => {
-    toggleOptions = options.enabled ? options : null;
-    configure();
-  }).catch(console.error);
-  ttweaks.observe("youtube.none", options => {
-    filterEnabled = options.enabled;
-    configure();
-  }).catch(console.error);
-}
+ttweaks.register("youtube.related", watchRelated);
 
-function watchRelated(toggle, filter) {
+function watchRelated({ mode, initial }) {
+  const toggle = mode !== "pill";
+  const filter = mode !== "toggle";
   const bars = [
     "yt-related-chip-cloud-renderer", "ytd-related-chip-cloud-renderer", "ytd-feed-filter-chip-bar-renderer",
     "yt-chip-cloud-renderer", "yt-chip-cloud-view-model", "yt-chip-bar-view-model",
@@ -114,8 +99,8 @@ function watchRelated(toggle, filter) {
     const changed = video !== next;
     if (changed) {
       video = next;
-      open = !toggle || toggle.initial === "expanded";
-      noneSelected = Boolean(filter);
+      open = !toggle || initial === "expanded";
+      noneSelected = filter && initial === "collapsed";
     }
     const active = [...document.querySelectorAll("ytd-watch-flexy #related")]
       .find(node => node.offsetWidth && !node.closest("[hidden]"));
