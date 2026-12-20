@@ -5,7 +5,7 @@ const ttweaks = {
       site: "YouTube",
       title: "Collapse related videos",
       description: "Show or hide recommendations on watch pages.",
-      enabled: true,
+      enabled: false,
       settings: {
         mode: {
           label: "Mode",
@@ -23,7 +23,7 @@ const ttweaks = {
       site: "All sites",
       title: "Video Speed Controller",
       description: "Control video and audio playback with shortcuts and an on-screen speed indicator.",
-      enabled: true,
+      enabled: false,
       page: "videospeed/index.html"
     },
     "youtube.dislikes": {

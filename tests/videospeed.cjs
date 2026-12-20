@@ -77,7 +77,10 @@ async function test(browser, folder) {
 
   const popup = await browser.newPage();
   await popup.goto(settingsURL + "index.html");
+  await popup.getByText("All sites", { exact: true }).click();
   const switcher = popup.locator('[data-tweak="videospeed"] input');
+  assert(!await switcher.isChecked());
+  await switcher.check();
   await popup.getByRole("switch", { name: "Video Speed Controller", checked: true }).waitFor();
   assert.equal(await popup.locator('[data-tweak="videospeed"] button').count(), 0);
   assert(await switcher.isChecked());

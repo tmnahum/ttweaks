@@ -1,7 +1,8 @@
 # ttweaks
 
 A collection of small website tweaks for Chrome and Firefox. Click the toolbar
-icon or open the extension’s options page to manage tweaks by site. Changes
+icon or open the extension’s options page to manage tweaks by site. All tweaks
+start off. Expand a site section to enable a tweak. Changes
 are saved locally in the browser profile and applied to open tabs immediately.
 Reload existing site tabs once after installing or reloading the extension.
 
@@ -18,7 +19,7 @@ Choose Start collapsed (the default) or Start expanded for each new video.
   with recommendations visible. Reopening preserves your filter selection.
 
 **All sites · Video Speed Controller** adds a draggable speed indicator to
-HTML5 video and audio players. The controller is enabled and starts hidden.
+HTML5 video and audio players. When enabled, the controller starts hidden.
 Press **W** to show or hide it. Hover for seek and speed buttons or double-click
 to reset. On supported browsers, click the icon before rewind to enter or exit
 Picture-in-Picture for that video. Some sites block this feature.

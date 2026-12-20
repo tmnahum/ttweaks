@@ -37,6 +37,18 @@ async function test() {
         return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
       }, url);
     }
+    await settings.goto("chrome-extension://" + id + "/settings/index.html");
+    assert.equal(await settings.getByRole("switch").count(), 0);
+    await settings.getByText("YouTube", { exact: true }).click();
+    const enabled = settings.getByRole("switch", { name: "Collapse related videos", exact: true });
+    const initial = settings.getByLabel("When opening a video");
+    const mode = settings.getByLabel("Mode");
+    assert.equal(await enabled.count(), 1);
+    await settings.locator('input[role="switch"]:disabled').first().waitFor({ state: "detached" });
+    assert.equal(await settings.locator('input[role="switch"]:checked').count(), 0);
+    assert.equal(await button.count(), 0);
+    await enabled.check();
+    await page.bringToFront();
     const box = await button.boundingBox();
     assert(Math.abs(box.x + box.width / 2 - 208) < 1);
     await navigate("/");
@@ -46,12 +58,6 @@ async function test() {
     await navigate("/watch?v=one");
     await page.locator("ytd-watch-flexy").evaluate(node => node.hidden = false);
     await button.waitFor();
-    await settings.goto("chrome-extension://" + id + "/settings/index.html");
-    await page.bringToFront();
-    const enabled = settings.getByRole("switch", { name: "Collapse related videos", exact: true });
-    const initial = settings.getByLabel("When opening a video");
-    const mode = settings.getByLabel("Mode");
-    assert.equal(await enabled.count(), 1);
     assert.equal(await mode.inputValue(), "toggle");
     await initial.selectOption("expanded");
     await videos.waitFor();

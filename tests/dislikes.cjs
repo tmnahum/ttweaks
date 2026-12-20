@@ -60,6 +60,7 @@ module.exports = async function testDislikes(page, settings, navigate) {
   assert.equal(await bar.evaluate(el => el.style.getPropertyValue("--tt-liked")), "80%");
   assert.equal(await button.getAttribute("aria-describedby"), "help ttweaks-dislikes");
   await settings.reload();
+  await settings.getByText("YouTube", { exact: true }).click();
   await settings.getByRole("switch", { name: "Return YouTube Dislike", checked: true }).waitFor();
   await settings.getByRole("switch", { name: "Collapse related videos", checked: true }).waitFor();
 

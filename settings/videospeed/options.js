@@ -344,7 +344,7 @@ function importProfile(data) {
   if (!Array.isArray(data?.keyBindings) || !data.keyBindings.length) {
     throw new Error("Choose a Video Speed Controller settings file.");
   }
-  const profile = { ...videoSpeed.defaults, enabled: ttweaks.catalog.videospeed.enabled };
+  const profile = { ...videoSpeed.defaults, enabled: saved.enabled };
   for (const key of Object.keys(profile)) {
     if (Object.hasOwn(data, key)) profile[key] = data[key];
   }
@@ -428,7 +428,7 @@ $("#restore").addEventListener("click", async () => {
     await ttweaks.storage.session?.remove(["videospeed.lastSpeed", "videospeed.lastHidden"]);
     await store({
       ...videoSpeed.defaults,
-      enabled: ttweaks.catalog.videospeed.enabled,
+      enabled: saved.enabled,
       siteRevision: saved.siteRevision + 1
     }, "Defaults restored");
   } catch (error) {
