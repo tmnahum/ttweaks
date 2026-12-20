@@ -32,12 +32,18 @@ async function test() {
     await settings.goto("chrome-extension://" + id + "/settings/index.html");
     const toggles = settings.locator("article input[role=switch]");
     await toggles.nth(1).check();
-    await page.locator(".ytrc-all").click();
+    await toggles.first().uncheck();
+    await button.waitFor(hidden);
+    await videos.waitFor();
+    assert.equal(await none.count(), 0);
+    assert.equal(await page.locator(".ytrc-all").count(), 0);
+    await toggles.first().check();
+    await button.click();
     await videos.waitFor();
     assert(await toggles.first().isChecked());
     await button.click();
     await videos.waitFor(hidden);
-    assert.equal(await none.getAttribute("aria-pressed"), "true");
+    assert.equal(await none.count(), 0);
 
     for (const [bar, chip] of [
       ["yt-related-chip-cloud-renderer", "yt-chip-cloud-chip-renderer"],
@@ -45,17 +51,30 @@ async function test() {
     ]) {
       await page.locator("section").evaluate((section, markup) => {
         section.innerHTML = markup;
+        window.originalTag = section.querySelector("[selected]");
+        window.originalTag.addEventListener("click", () => window.tagClicked = true);
+        window.tagClicked = false;
       }, `<header><${bar}><div id="chips"><${chip} selected>All</${chip}>
         <${chip}><span>For you</span></${chip}></div></${bar}></header>
         <div id="list">Videos</div>`);
       await page.locator("#chips > .ytrc-none:first-child").waitFor();
       await videos.waitFor(hidden);
       assert.equal(await none.count(), 1);
+      const original = page.locator("#chips [selected]");
+      assert(await original.evaluate(tag => tag === window.originalTag));
+      assert.equal(await original.evaluate(tag => getComputedStyle(tag).backgroundColor), "rgba(0, 0, 0, 0)");
+      assert.equal(await none.getAttribute("aria-pressed"), "true");
+      const color = await none.evaluate(tag => getComputedStyle(tag).backgroundColor);
       await page.getByText("All", { exact: true }).click();
+      assert(await page.evaluate(() => window.tagClicked));
+      assert.equal(await none.getAttribute("aria-pressed"), "false");
+      assert.equal(await none.evaluate(tag => getComputedStyle(tag).backgroundColor), color);
       await videos.waitFor();
       await none.click();
       await videos.waitFor(hidden);
+      assert.equal(await none.getAttribute("aria-pressed"), "true");
       await page.getByText("For you").click();
+      assert.equal(await none.getAttribute("aria-pressed"), "false");
       await videos.waitFor();
       assert.equal(await button.getAttribute("aria-expanded"), "true");
       await button.click();
@@ -70,6 +89,9 @@ async function test() {
     });
     await videos.waitFor(hidden);
     await page.locator("#chat").waitFor();
+    await page.locator("header").evaluate(header => header.remove());
+    await videos.waitFor();
+    assert.equal(await none.count(), 0);
     await toggles.nth(1).uncheck();
     await videos.waitFor();
     assert.equal(await none.count(), 0);

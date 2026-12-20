@@ -39,7 +39,7 @@ html[dark="true"] #related > .ytrc-toggle {
   color: var(--yt-spec-text-secondary, #aaa);
 }
 
-#related :is(.ytrc-none, .ytrc-all) {
+#related .ytrc-none {
   display: inline-flex;
   align-items: center;
   flex: none;
@@ -55,19 +55,13 @@ html[dark="true"] #related > .ytrc-toggle {
   color: var(--yt-spec-text-primary, #111);
 }
 
-#related :is(.ytrc-none, .ytrc-all):hover {
+#related .ytrc-none:hover {
   background: var(--yt-spec-button-chip-background-hover, #ddd);
 }
 
-#related :is(.ytrc-none, .ytrc-all)[aria-pressed="true"] {
-  background: var(--yt-spec-text-primary, #111);
-  color: var(--yt-spec-text-primary-inverse, white);
-}
-
-#related.ytrc-collapsed .ytrc-bar :is(yt-chip-cloud-chip-renderer, yt-chip-view-model, chip-view-model, .ytChipShapeChip, button:not(.ytrc-none))[aria-selected="true"],
-#related.ytrc-collapsed .ytrc-bar yt-chip-cloud-chip-renderer[selected],
-#related.ytrc-collapsed .ytrc-bar yt-chip-cloud-chip-renderer[selected] #chip-container,
-#related.ytrc-collapsed .ytrc-bar .ytChipShapeActive {
-  background: var(--yt-spec-badge-chip-background, #eee) !important;
-  color: var(--yt-spec-text-primary, #111) !important;
+/* Leave the native filter selected: it is still the filter used on reopen.
+   A checkmark indicates hidden results without painting a second active tag. */
+#related .ytrc-none[aria-pressed="true"]::before {
+  content: "✓";
+  margin-inline-end: 4px;
 }

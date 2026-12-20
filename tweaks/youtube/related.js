@@ -31,10 +31,6 @@ function watchRelated(toggle, filter) {
   let video, root, bar, frame, expanded;
   const button = makeButton("toggle", "", () => show(!expanded));
   const none = makeButton("none", "None", () => show(false));
-  const all = makeButton("all", "All", () => show(true));
-  const fallback = document.createElement("div");
-  fallback.className = "ytrc-fallback";
-  fallback.append(all);
   button.setAttribute("aria-controls", "related");
 
   function makeButton(name, label, click) {
@@ -48,12 +44,17 @@ function watchRelated(toggle, filter) {
 
   function show(value) {
     expanded = value;
-    root.classList.toggle("ytrc-collapsed", !expanded);
-    const label = expanded ? "Hide related videos" : "Show related videos";
+    render();
+  }
+
+  function render() {
+    // Without a native row, a filter-only setup has no way to reopen the list.
+    const collapsed = !expanded && Boolean(toggle || bar);
+    root.classList.toggle("ytrc-collapsed", collapsed);
+    const label = collapsed ? "Show related videos" : "Hide related videos";
     if (button.textContent !== label) button.textContent = label;
-    button.setAttribute("aria-expanded", String(expanded));
-    none.setAttribute("aria-pressed", String(!expanded));
-    all.setAttribute("aria-pressed", String(expanded));
+    button.setAttribute("aria-expanded", String(!collapsed));
+    none.setAttribute("aria-pressed", String(collapsed));
   }
 
   function nativeClick(event) {
@@ -74,7 +75,6 @@ function watchRelated(toggle, filter) {
     setBar(null);
     button.remove();
     none.remove();
-    fallback.remove();
     root = null;
   }
 
@@ -82,16 +82,13 @@ function watchRelated(toggle, filter) {
     for (const candidate of root.querySelectorAll(bars)) {
       if (candidate.closest("[hidden]")) continue;
       const first = candidate.querySelector(chips);
-      if (!first) continue;
+      if (!first || first.closest("[hidden]")) continue;
       setBar(candidate);
       if (none.nextElementSibling !== first) first.before(none);
-      fallback.remove();
       return;
     }
-    // Some watch pages omit chips entirely or populate them asynchronously.
-    setBar(fallback);
-    if (none.parentNode !== fallback) fallback.prepend(none);
-    if (fallback.parentNode !== root) root.prepend(fallback);
+    setBar(null);
+    none.remove();
   }
 
   function update() {
@@ -113,9 +110,10 @@ function watchRelated(toggle, filter) {
       detach();
       root = active;
     }
+    const previousBar = bar;
     if (filter) placeFilter();
     if (toggle && root.firstElementChild !== button) root.prepend(button);
-    if (changed || replaced) show(expanded);
+    if (changed || replaced || previousBar !== bar) render();
   }
 
   function schedule() {
