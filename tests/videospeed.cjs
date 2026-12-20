@@ -19,9 +19,10 @@ function clip(folder, name) {
     variable: "select='eq(mod(n,24),0)+eq(mod(n,24),2)+eq(mod(n,24),16)+eq(mod(n,24),17)+eq(mod(n,24),19)'",
     burst: "select='eq(n,0)+gte(n,78)'"
   }[name];
+  const rate = filter ? 120 : name === "film" ? "24000/1001" : name;
   execFileSync(process.env.FFMPEG || "ffmpeg", [
-    "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=160x96:rate=" + (filter ? 120 : name),
-    ...(filter ? ["-filter:v", filter, "-vsync", "vfr"] : []),
+    "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=160x96:rate=" + rate,
+    ...(filter ? ["-filter:v", filter, "-fps_mode", "vfr"] : []),
     "-t", name === "30" ? "13" : "2", "-c:v", "libvpx", "-threads", "2", "-speed", "6", "-g", "8", path
   ]);
   return readFileSync(path);
@@ -42,8 +43,11 @@ function player(url) {
       editor.innerHTML = "<textarea></textarea>";
       window.moves = 0;
       video.addEventListener("seeking", () => { window.moves++; window.movedAt = performance.now() });
+      window.presentations = [];
       function frame(_, metadata) {
         window.pts = metadata.mediaTime;
+        const ms = Math.round(window.pts * 1000);
+        if (window.presentations.at(-1) !== ms) window.presentations.push(ms);
         video.requestVideoFrameCallback(frame);
       }
       video.requestVideoFrameCallback(frame);
@@ -57,7 +61,7 @@ async function test(browser, folder) {
   browser.on("page", page => page.on("pageerror", error => errors.push(error.message)));
   await browser.route(/^https?:/, route => {
     const url = new URL(route.request().url());
-    const match = url.pathname.match(/^\/(30|60|120|variable|burst)\.webm$/);
+    const match = url.pathname.match(/^\/(30|60|120|film|variable|burst)\.webm$/);
     if (!match) return route.fulfill({ contentType: "text/html", body: player(url) });
     const name = match[1];
     if (!clips.has(name)) clips.set(name, clip(folder, name));
@@ -431,6 +435,9 @@ async function test(browser, folder) {
     ["30", [0, 33, 67, 100, 133, 167, 200, 233, 267, 300]],
     ["60", [0, 17, 33, 50, 67, 83, 100, 117, 133, 150]],
     ["120", [0, 8, 17, 25, 33, 42, 50, 58, 67, 75]],
+    ["film&cdn=1", [0, 42, 83, 125, 167, 209, 250, 292, 334, 375]],
+    ["60&cdn=1", [0, 17, 33, 50, 67, 83, 100, 117, 133, 150]],
+    ["120&cdn=1", [0, 8, 17, 25, 33, 42, 50, 58, 67, 75]],
     ["variable", [0, 17, 133, 142, 158, 200, 217, 333, 342, 358]],
     ["variable&cdn=1", [0, 17, 133, 142, 158, 200, 217, 333, 342, 358]],
     ["burst&cdn=1", [0, 650, 658, 667, 675, 683, 692, 700, 708, 717]]
@@ -439,7 +446,15 @@ async function test(browser, folder) {
     await press("s");
     await stepped(".", pts[1]);
     await stepped(".", pts[2]);
-    await stepped(".......", pts[9]);
+    const moves = await page.evaluate(() => window.moves);
+    for (const ms of pts.slice(3)) await stepped(".", ms);
+    // Check every presented frame, including transient reversals and skips
+    // that a check of only the final timestamp would miss.
+    assert.deepEqual(await page.evaluate(() => window.presentations), pts, name);
+    if (name === "film&cdn=1") assert.equal(await page.evaluate(() => window.moves) - moves, 7);
+    await stepped(",", pts[8]);
+    await stepped(".", pts[9]);
+    assert.deepEqual(await page.evaluate(() => window.presentations.slice(-3)), [pts[9], pts[8], pts[9]]);
     await stepped(",", pts[8]);
     await stepped(",,,,,,,,", pts[0]);
     await press(",");
@@ -449,6 +464,27 @@ async function test(browser, folder) {
     assert(await media.evaluate(video => video.paused));
     console.log("Frame stepping passed for " + name);
   }
+
+  // A cross-origin player can expose presentation timestamps without
+  // granting access to VideoFrame or pixels. Learn its cadence in playback.
+  await visit("player.test/?clip=film&cdn=1");
+  await media.evaluate(video => video.play());
+  await page.waitForFunction(() => video.currentTime > 0.4);
+  await media.evaluate(video => video.pause());
+  await seek(0.53);
+  await page.waitForFunction(() => window.pts === 0.501);
+  const initialMoves = await page.evaluate(() => {
+    window.presentations = [501];
+    return window.moves;
+  });
+  await stepped(".", 542);
+  // One seek to read the unexposed starting frame, one to advance.
+  assert.equal(await page.evaluate(() => window.moves) - initialMoves, 2);
+  await stepped(".......", 834);
+  assert.deepEqual(await page.evaluate(() => window.presentations),
+    [501, 542, 584, 626, 667, 709, 751, 792, 834]);
+  await stepped(",.,..", 876);
+  console.log("Cross-origin playback timing and queued frame steps passed");
 
   await visit();
   await seek(1.234);

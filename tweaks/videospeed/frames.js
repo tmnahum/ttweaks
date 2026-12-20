@@ -32,7 +32,7 @@ class VideoFrameStepper {
     // following a seek reports the requested time, even inside a frame.
     this.useClock = "mozDecodedFrames" in video ||
       (!video.requestVideoFrameCallback && typeof VideoFrame !== "function");
-    this.reset = event => {
+    this.reset = () => {
       this.session?.abort();
       this.session = new AbortController();
       this.queue = Promise.resolve();
@@ -40,8 +40,9 @@ class VideoFrameStepper {
       this.ownSeek = null;
       this.ownPause = false;
       this.interval = null;
-      if (event?.type !== "play") this.measured = null;
-      if (this.useClock && !video.paused) this.measurePlayback(this.session.signal);
+      this.successor = null;
+      this.measured = null;
+      if (!video.paused) this.measurePlayback(this.session.signal);
     };
     this.reset();
     for (const type of ["play", "emptied", "loadstart"]) video.addEventListener(type, this.reset);
@@ -73,7 +74,7 @@ class VideoFrameStepper {
           this.measured = null;
           return;
         }
-        this.measured = interval;
+        if (count >= 3) this.measured = interval;
       }
       previous = metadata;
       if (count < 24) handle = video.requestVideoFrameCallback(sample);
@@ -117,7 +118,7 @@ class VideoFrameStepper {
 
   async move(direction, signal) {
     const video = this.video;
-    if (signal.aborted || !video.isConnected || !video.paused) return;
+    if (signal.aborted || !video.isConnected || !video.paused || video.seeking) return;
     const ranges = video.seekable;
     let start, end;
     for (let i = 0; i < ranges.length; i++) {
@@ -127,7 +128,7 @@ class VideoFrameStepper {
         break;
       }
     }
-    if (start === undefined) return;
+    if (start === undefined || (direction > 0 && video.currentTime >= end)) return;
 
     if (direction > 0 && typeof video.seekToNextFrame === "function") {
       await video.seekToNextFrame();
@@ -137,7 +138,15 @@ class VideoFrameStepper {
     // Stay just inside a frame to avoid rounding across a seek boundary.
     const epsilon = 0.0001;
     const seek = time => this.seek(Math.max(start, Math.min(end, time)), signal);
-    if (this.useClock) return this.findBoundary(direction, seek, start, end);
+    if (this.useClock) {
+      if (direction > 0 && this.measured) return seek(video.currentTime + this.measured);
+      return this.findBoundary(direction, seek, start, end);
+    }
+    if (this.ownSeek !== null && this.ownSeek !== video.currentTime) {
+      this.measured = null;
+      this.interval = null;
+      this.successor = null;
+    }
     let frame = displayedFrame(video);
     if (!frame && this.ownSeek === video.currentTime) frame = this.last;
     if (!frame && video.currentTime === 0) frame = { time: 0 };
@@ -148,65 +157,60 @@ class VideoFrameStepper {
     if (!frame) return;
     const origin = frame.time;
 
-    // WebM keyframes can round a sub-millisecond seek up to that same
-    // keyframe. In that case, try just beyond the rounding window.
-    async function previous(time) {
-      const result = await seek(time - epsilon);
-      return result.time < time ? result : seek(time - 0.0011);
-    }
-
     if (direction < 0) {
       if (origin <= start) return;
-      // Just before this frame is the previous one, even at a variable rate.
-      const before = await previous(origin);
-      if (before && before.time < origin) {
-        this.interval = origin - before.time;
+      // WebM keyframes can round a sub-millisecond seek up to the
+      // same keyframe. Retry just beyond the rounding window.
+      let before = await seek(origin - epsilon);
+      if (before.time >= origin) before = await seek(origin - 0.0011);
+      if (before.time < origin) {
+        this.interval = null;
         await seek(before.time + epsilon);
+        this.successor = origin;
       }
       return;
     }
 
-    // A container duration may be rounded (WebM), missing, or describe only
-    // the nominal rate. Probe until the displayed timestamp actually changes.
-    // The initial probe for an unknown duration is never assumed to be a frame.
-    let width = frame.duration || Math.min(this.interval || 1 / 30, 0.1);
-    let low = origin;
-    for (let i = 0; i < 24 && low < end; i++) {
-      const target = Math.min(end, low + width + epsilon);
-      let next = await seek(target);
-      if (!next) return;
-      if (next.time <= origin) {
-        if (target === end) return;
-        low = target;
-        width = i === 0 ? 0.001 : Math.max(width * 2, 0.004);
-        continue;
-      }
+    // A backward step gives us the exact next timestamp. Otherwise allow
+    // for millisecond rounding in the duration or measured cadence.
+    const period = frame.duration || this.measured;
+    let target = period ? origin + period + 0.0011 : null;
+    if (this.successor !== null) target = this.successor + epsilon;
+    this.successor = null;
+    const next = await this.advance(seek, end, target, frame => frame.time > origin);
+    if (!next) return;
 
-      // Verify adjacency when the duration was only a hint. A long still
-      // can be followed by hundreds of short frames. Halve the remaining
-      // search window after each miss instead of counting back one by one.
-      const expected = frame.duration && Math.abs(next.time - origin - frame.duration) <= 0.0011;
-      if (!expected && next.time - low > 0.0011) {
-        while (next.time - low > 0.0011) {
-          const before = await previous(next.time);
-          if (before.time <= origin || before.time >= next.time) break;
-          next = before;
-          const middle = (low + next.time) / 2;
-          const probe = await seek(middle);
-          if (probe.time <= origin) low = middle;
-          else if (probe.time < next.time) next = probe;
-          else break;
-        }
-        await seek(next.time + epsilon);
-      }
-      this.interval = next.time - origin;
-      return;
+    // Don't extrapolate from a single frame (e.g. a long still).
+    const delta = next.time - origin;
+    if (this.interval && Math.abs(delta - this.interval) <= 0.0015) {
+      this.measured = delta;
+    } else if (this.measured && Math.abs(delta - this.measured) > 0.0015) {
+      this.measured = null;
+    }
+    this.interval = delta;
+  }
+
+  // Seeking back to verify a candidate visibly replays the original frame.
+  // Only seek forward. When timing is unknown, use increments small enough
+  // for 120 fps, even after a long still. Bound work on frozen players.
+  async advance(seek, end, target, changed) {
+    const increment = 0.008;
+    const start = this.video.currentTime;
+    if (target === null || target <= start) target = start + increment;
+    target = Math.min(end, target);
+    const limit = Math.min(end, target + 1);
+    const deadline = performance.now() + 3000;
+    while (true) {
+      const previous = this.video.currentTime;
+      const frame = await seek(target);
+      if (changed(frame)) return frame;
+      if (this.video.currentTime <= previous || target >= limit || performance.now() >= deadline) return;
+      target = Math.min(limit, target + increment);
     }
   }
 
-  // Without decoded timestamps, bracket the first visual change and bisect
-  // towards it. Keep the comparison local to this keypress. Never retain
-  // images, request a second copy of the media, or change CORS settings.
+  // Keep pixel comparisons local to this keypress. Never retain images,
+  // request a second copy of the media, or change CORS settings.
   async findBoundary(direction, seek, start, end) {
     const video = this.video;
     const origin = video.currentTime;
@@ -225,9 +229,14 @@ class VideoFrameStepper {
       if (this.measured) await moveBy(this.measured);
       return;
     }
+    const changed = () => pixels().some((value, i) => value !== original[i]);
+    if (direction > 0) {
+      // Identical pixels can also mean a static scene or protected video.
+      return this.advance(seek, Math.min(end, origin + 0.1), null, changed);
+    }
     const different = async distance => {
       await moveBy(distance);
-      return pixels().some((value, i) => value !== original[i]);
+      return changed();
     };
     let low = 0;
     let high = Math.min(limit, this.measured ? this.measured + 0.0011 : 1 / 30);

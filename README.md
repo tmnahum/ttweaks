@@ -50,11 +50,11 @@ On other sites, it checks for a handled key or a player seek before stepping.
 The original profile’s 0.01-second comma and period bindings convert to frame
 actions on import. Other rewind and advance actions keep their seconds.
 
-The controller uses decoded frame times where available. When the browser
-only reports the requested seek time, it compares frames locally during the
-step or uses timing measured during playback. Frame images are never saved or
-sent. Identical frames, protected or cross-origin media that hide timing,
-and unseekable streams can limit frame stepping.
+Forward steps seek only ahead, using decoded frame times or timing measured
+during playback. If the browser hides frame timing, the controller may need
+several small seeks to find the next frame. It can compare frames locally
+and never saves or sends frame images. Exact steps can be limited by abrupt
+frame rate changes, identical frames, protected media, or unseekable streams.
 
 The controller runs on HTTP and HTTPS pages and in embedded players. Allow
 access to sites in the extension manager and grant file access separately
