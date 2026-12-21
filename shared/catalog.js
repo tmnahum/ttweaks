@@ -24,7 +24,7 @@ const ttweaks = {
           default: "collapsed",
           choices: { collapsed: "Start collapsed", expanded: "Start expanded" }
         },
-        hideBell: { label: "Also hide the notification bell", default: false }
+        hideBell: { label: "Also collapse the notification bell", default: false }
       }
     },
     "youtube.dislikes": {

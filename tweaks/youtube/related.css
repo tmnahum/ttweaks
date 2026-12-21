@@ -103,6 +103,9 @@ html[dark] #related .ytrc-bar {
 }
 
 .ytrc-hide-bell ytd-notification-topbar-button-renderer,
-.ytrc-hide-badge ytd-notification-topbar-button-renderer :is(#notification-count, .yt-spec-icon-badge-shape__badge) {
+.ytrc-hide-badge .ytSpecIconBadgeShapeTypeNotification .ytSpecIconBadgeShapeBadge,
+.ytrc-hide-badge ytd-notification-topbar-button-renderer :is(
+  .ytSpecIconBadgeShapeBadge, #icon-badge-text, #notification-count, .yt-spec-icon-badge-shape__badge
+) {
   display: none !important;
 }

@@ -18,7 +18,9 @@ async function test() {
     const settings = await browser.newPage();
     await page.route("**/*", route => route.fulfill({
       contentType: "text/html",
-      body: `<ytd-notification-topbar-button-renderer>Bell<span id="notification-count">3</span></ytd-notification-topbar-button-renderer>
+      body: `<ytd-notification-topbar-button-renderer><yt-icon-badge-shape class="ytSpecIconBadgeShapeHost ytSpecIconBadgeShapeTypeNotification">
+          <span class="ytSpecIconBadgeShapeIcon">Bell</span><span class="ytSpecIconBadgeShapeBadge">3</span>
+        </yt-icon-badge-shape></ytd-notification-topbar-button-renderer>
         <ytd-watch-flexy><div id="related" hidden></div><div id="chat">Chat</div><div id="queue">Queue</div>
         <div id="related" style="width:400px"><div id="promo">Stream the show</div><section><div id="list">Videos</div></section></div>
         </ytd-watch-flexy>`
@@ -55,9 +57,9 @@ async function test() {
     const box = await button.boundingBox();
     assert(Math.abs(box.x + box.width / 2 - 208) < 1);
     const bell = page.locator("ytd-notification-topbar-button-renderer");
-    const badge = page.locator("#notification-count");
+    const badge = page.locator(".ytSpecIconBadgeShapeBadge");
     await badge.waitFor();
-    await settings.getByLabel("Also hide the notification bell").check();
+    await settings.getByLabel("Also collapse the notification bell").check();
     await bell.waitFor(hidden);
     await button.click();
     await badge.waitFor();
@@ -86,6 +88,7 @@ async function test() {
     assert.equal(await related.getAttribute("aria-pressed"), "false");
     await bell.waitFor();
     await badge.waitFor(hidden);
+    assert(await bell.locator(".ytSpecIconBadgeShapeIcon").isVisible());
     await related.click();
     await badge.waitFor();
     await videos.waitFor();
