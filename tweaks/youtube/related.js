@@ -1,6 +1,6 @@
 ttweaks.register("youtube.related", watchRelated);
 
-function watchRelated({ mode, initial }) {
+function watchRelated({ mode, initial, hideBell }) {
   const toggle = mode !== "pill";
   const filter = mode !== "toggle";
   const bars = [
@@ -39,6 +39,10 @@ function watchRelated({ mode, initial }) {
   }
 
   function render() {
+    if (hideBell && video) {
+      document.documentElement.classList.toggle("ytrc-hide-bell", !open);
+      document.documentElement.classList.toggle("ytrc-hide-badge", noneSelected);
+    }
     root.classList.toggle("ytrc-closed", !open);
     root.classList.toggle("ytrc-collapsed", Boolean(bar && noneSelected));
     const label = open ? "Hide related videos" : "Show related videos";
@@ -61,7 +65,12 @@ function watchRelated({ mode, initial }) {
     bar?.addEventListener("click", nativeClick, true);
   }
 
+  function restoreBell() {
+    document.documentElement.classList.remove("ytrc-hide-bell", "ytrc-hide-badge");
+  }
+
   function detach() {
+    restoreBell();
     root?.classList.remove("ytrc-closed", "ytrc-collapsed");
     setBar(null);
     fallback.remove();
@@ -92,6 +101,7 @@ function watchRelated({ mode, initial }) {
     const next = location.pathname === "/watch" && new URLSearchParams(location.search).get("v");
     // YouTube changes the URL before hiding the outgoing watch page.
     if (!next) {
+      if (video) restoreBell();
       video = null;
       if (root && (!root.offsetWidth || root.closest("[hidden]"))) detach();
       return;

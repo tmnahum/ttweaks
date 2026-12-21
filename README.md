@@ -2,7 +2,7 @@
 
 A collection of small website tweaks for Chrome and Firefox. Click the toolbar
 icon or open the extension’s options page to manage tweaks by site. All tweaks
-start off. Expand a site section to enable a tweak. Changes
+start off. Site sections open expanded by default. Changes
 are saved locally in the browser profile and applied to open tabs immediately.
 Reload existing site tabs once after installing or reloading the extension.
 

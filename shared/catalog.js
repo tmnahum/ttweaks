@@ -1,6 +1,13 @@
 const ttweaks = {
   storage: globalThis.browser?.storage ?? chrome.storage,
   catalog: {
+    videospeed: {
+      site: "All sites",
+      title: "Video Speed Controller",
+      description: "Control video and audio playback with shortcuts and an on-screen speed indicator.",
+      enabled: false,
+      page: "videospeed/index.html"
+    },
     "youtube.related": {
       site: "YouTube",
       title: "Collapse related videos",
@@ -16,15 +23,9 @@ const ttweaks = {
           label: "When opening a video",
           default: "collapsed",
           choices: { collapsed: "Start collapsed", expanded: "Start expanded" }
-        }
+        },
+        hideBell: { label: "Also hide the notification bell", default: false }
       }
-    },
-    videospeed: {
-      site: "All sites",
-      title: "Video Speed Controller",
-      description: "Control video and audio playback with shortcuts and an on-screen speed indicator.",
-      enabled: false,
-      page: "videospeed/index.html"
     },
     "youtube.dislikes": {
       site: "YouTube",

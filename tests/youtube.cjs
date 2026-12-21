@@ -18,7 +18,8 @@ async function test() {
     const settings = await browser.newPage();
     await page.route("**/*", route => route.fulfill({
       contentType: "text/html",
-      body: `<ytd-watch-flexy><div id="related" hidden></div><div id="chat">Chat</div><div id="queue">Queue</div>
+      body: `<ytd-notification-topbar-button-renderer>Bell<span id="notification-count">3</span></ytd-notification-topbar-button-renderer>
+        <ytd-watch-flexy><div id="related" hidden></div><div id="chat">Chat</div><div id="queue">Queue</div>
         <div id="related" style="width:400px"><div id="promo">Stream the show</div><section><div id="list">Videos</div></section></div>
         </ytd-watch-flexy>`
     }));
@@ -38,7 +39,9 @@ async function test() {
       }, url);
     }
     await settings.goto("chrome-extension://" + id + "/settings/index.html");
-    assert.equal(await settings.getByRole("switch").count(), 0);
+    assert.deepEqual(await settings.locator("details[open] summary").allTextContents(), ["All sites", "YouTube"]);
+    await settings.getByText("YouTube", { exact: true }).click();
+    assert.equal(await settings.getByRole("switch").count(), 1);
     await settings.getByText("YouTube", { exact: true }).click();
     const enabled = settings.getByRole("switch", { name: "Collapse related videos", exact: true });
     const initial = settings.getByLabel("When opening a video");
@@ -51,7 +54,17 @@ async function test() {
     await page.bringToFront();
     const box = await button.boundingBox();
     assert(Math.abs(box.x + box.width / 2 - 208) < 1);
+    const bell = page.locator("ytd-notification-topbar-button-renderer");
+    const badge = page.locator("#notification-count");
+    await badge.waitFor();
+    await settings.getByLabel("Also hide the notification bell").check();
+    await bell.waitFor(hidden);
+    await button.click();
+    await badge.waitFor();
+    await button.click();
+    await bell.waitFor(hidden);
     await navigate("/");
+    await badge.waitFor();
     assert(!await videos.isVisible());
     await page.locator("ytd-watch-flexy").evaluate(node => node.hidden = true);
     await button.waitFor({ state: "detached" });
@@ -71,7 +84,10 @@ async function test() {
     await none.waitFor();
     await videos.waitFor(hidden);
     assert.equal(await related.getAttribute("aria-pressed"), "false");
+    await bell.waitFor();
+    await badge.waitFor(hidden);
     await related.click();
+    await badge.waitFor();
     await videos.waitFor();
     assert.equal(await related.getAttribute("aria-pressed"), "true");
     await none.click();

@@ -101,3 +101,8 @@ html[dark] #related .ytrc-bar {
 #related.ytrc-collapsed .ytrc-bar yt-chip-cloud-chip-renderer[selected]:has(#chip-container) {
   background: transparent !important;
 }
+
+.ytrc-hide-bell ytd-notification-topbar-button-renderer,
+.ytrc-hide-badge ytd-notification-topbar-button-renderer :is(#notification-count, .yt-spec-icon-badge-shape__badge) {
+  display: none !important;
+}

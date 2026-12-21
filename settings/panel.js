@@ -11,6 +11,7 @@ function element(parent, tag, text) {
 function addTweak(id, tweak) {
   if (!sites.has(tweak.site)) {
     const section = element(document.querySelector("main"), "details");
+    section.open = true;
     element(element(section, "summary"), "h2", tweak.site);
     sites.set(tweak.site, section);
   }
