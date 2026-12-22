@@ -58,12 +58,20 @@ Press **W** to show or hide it. Hover for seek and speed buttons or double-click
 to reset. On supported browsers, click the first button to toggle
 Picture-in-Picture. Entering it clears the video’s opt-out flag. Browser and
 page permissions still apply.
-Press **G** or click **▶▶** beside Picture-in-Picture to catch up on a
-playing livestream. Playback runs at 4× and returns to your chosen speed
-with a target of 0.1 seconds of video left between deliveries. Late arrivals
-can still cause buffering. On YouTube, the controller uses the Live button
-when available. On recordings, the same control skips to the end.
 Turning the tweak off removes the controls and shortcuts from open tabs.
+
+Press **G** or click **▶▶** beside Picture-in-Picture to catch up on a
+playing livestream. The controller estimates when the next chunk will arrive
+from recent deliveries. It runs at 4× and restores your speed in time to
+leave about 100 ms of playable video before that delivery. It allows more
+room when arrivals are irregular. The broadcaster and network add their
+own delay.
+
+If a chunk is overdue, the controller waits for fresh data before speeding
+up. If a late chunk interrupts catch-up with over a second still buffered,
+the controller can retry once within half a second. Unexpected network
+gaps can still cause buffering. On YouTube, the controller uses the Live
+button when available. On recordings, the same control skips to the end.
 
 Open **Controller settings** in its own tab to edit keyboard and wheel
 shortcuts, audio support, remembered speed, controller visibility and exclusive
@@ -155,6 +163,7 @@ modules are checked in. Run `./tools/vendor-videospeed.sh` to reproduce them
 from the pinned source archive with curl, Node.js and npm. No network access
 or build step is required to run the extension.
 
+Run `node tests/live.cjs` to replay delivery timing and jitter without a browser.
 With `playwright-core` available to Node.js and `CHROME_PATH` set to a
 Chromium binary that supports unpacked extensions, run `node tests/website.cjs`,
 `node tests/youtube.cjs` and `node tests/videospeed.cjs`. The last test uses

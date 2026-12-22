@@ -60,6 +60,7 @@
         "tweaks/videospeed/vendor/common.js",
         "tweaks/videospeed/vendor/engine.js",
         "tweaks/videospeed/frames.js",
+        "tweaks/videospeed/live.js",
         "tweaks/videospeed/memory.js",
         "tweaks/videospeed/controller.js"
       ],

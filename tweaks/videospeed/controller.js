@@ -5,14 +5,16 @@
   const { stateManager, siteHandlerManager, logger } = VSC;
   VSC.inIframe = VSC.DomUtils.inIframe;
 
-  function bufferedAhead(media) {
-    const { currentTime, buffered } = media;
-    for (let i = 0; i < buffered.length; i++) {
-      if (buffered.start(i) <= currentTime && currentTime < buffered.end(i)) {
-        return buffered.end(i) - currentTime;
-      }
+  // YouTube gives live media a finite duration that can extend an hour
+  // into the future. Its Live button maps a DVR position back to live.
+  function livePlayer(video) {
+    const player = VSC.YouTubeHandler.matches() ? video.closest(".html5-video-player") : null;
+    const badge = player?.querySelector("button.ytp-live-badge");
+    const atLive = badge?.classList.contains("ytp-live-badge-is-livehead");
+    if (video.duration === Infinity || atLive || player?.querySelector(".ytp-time-display.ytp-live")) {
+      return { goLive: !atLive && !badge?.disabled ? badge : null };
     }
-    return 0;
+    return null;
   }
 
   class Shortcuts extends VSC.EventManager {
@@ -64,14 +66,10 @@
   class Controller extends VSC.VideoController {
     seekEnd() {
       const video = this.video;
-      // YouTube gives live media a finite duration that can extend an hour
-      // into the future. Let the player map a DVR position back to live.
-      const player = VSC.YouTubeHandler.matches() ? video.closest(".html5-video-player") : null;
-      const badge = player?.querySelector("button.ytp-live-badge");
-      const atLive = badge?.classList.contains("ytp-live-badge-is-livehead");
-      if (video.duration === Infinity || atLive || player?.querySelector(".ytp-time-display.ytp-live")) {
+      const live = livePlayer(video);
+      if (live) {
         if (video.paused || video.seeking || video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) return;
-        if (badge && !badge.disabled && !atLive) badge.click();
+        if (live.goLive) live.goLive.click();
         else this.catchUp();
         return;
       }
@@ -89,55 +87,67 @@
       const video = this.video;
       const original = video.playbackRate;
       const rate = 4;
-      const target = 0.1;
-      const start = video.currentTime;
-      // A segment arriving just before the click can temporarily inflate
-      // the buffer. Aim for 100 ms at its recent low point between deliveries.
-      let low = bufferedAhead(video);
-      for (const sample of this.bufferHistory) {
-        if (start - sample.time <= 8) low = Math.min(low, sample.low);
-      }
-      if (this.stopCatchUp || original >= rate || low <= target) return;
-
-      // The live stream advances at 1× during the burst.
-      const duration = 1000 * (low - target) / (rate - 1);
-      if (duration < 20) return; // Too short to reliably apply and restore the rate.
-      const started = performance.now();
+      // Allow for the chosen speed after the burst. Even at slower speeds
+      // keep enough to play through the next delivery at normal speed.
+      const baseline = Math.max(1, original);
+      if (this.stopCatchUp || original >= rate || document.hidden) return;
+      this.watchBuffer();
+      const buffer = this.liveBuffer;
+      let waitUntil = performance.now() / 1000 + 6;
+      let retried = false;
+      let started, start, timer, waiting = false;
       const setRate = speed => {
         // Keep this temporary rate out of preferences and player speed menus.
         this.actionHandler.writeRate(video, speed, { suppressEchoPropagation: true });
         this.actionHandler.syncIndicator(video, speed);
       };
-      const listeners = new AbortController();
       const stop = () => {
         clearTimeout(timer);
-        clearInterval(bufferCheck);
-        listeners.abort();
         this.stopCatchUp = null;
-        if (video.playbackRate === rate) setRate(original);
+        if (started !== undefined && video.playbackRate === rate) setRate(original);
       };
-      const timer = setTimeout(stop, duration);
-      // Chromium can briefly drop readyState on a rate change even with
-      // plenty buffered. Require two low samples before treating it as a stall.
-      let waiting = false;
-      const bufferCheck = setInterval(() => {
+      const burstTime = (ahead, now) => 1000 * buffer.available(ahead, now, baseline) / (rate - baseline);
+      const check = () => {
+        const now = performance.now() / 1000;
+        const ahead = buffer.sample(video, now);
+        const overdue = buffer.expected !== null && now >= buffer.expected;
+        if (started === undefined) {
+          if (video.playbackRate !== original || now > waitUntil) return stop();
+          // On startup or after a late delivery, wait for fresh data.
+          if (buffer.expected === null || overdue) {
+            timer = setTimeout(check, 40);
+            return;
+          }
+          if (burstTime(ahead, now) < 20) return stop();
+          started = now;
+          start = video.currentTime;
+          setRate(rate);
+          this.actionHandler.flashController(this.div);
+        }
+
+        // Chromium can briefly drop readyState on a rate change even with
+        // plenty buffered. Require two low samples before treating it as a stall.
         const starved = video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA;
-        // The media clock can lag the rate change. Account for frames
-        // already queued at 4×, even if no new segment has arrived.
-        const projected = start + rate * (performance.now() - started) / 1000;
-        const queued = Math.max(0, projected - video.currentTime);
-        if (video.playbackRate !== rate || (waiting && starved) ||
-            bufferedAhead(video) <= target + queued) stop();
+        if (video.playbackRate !== rate || (waiting && starved)) return stop();
         waiting = starved;
-      }, 10);
+        // Account for frames already queued at 4× even if the clock lags.
+        const queued = Math.max(0, start + rate * (now - started) - video.currentTime);
+        const remaining = burstTime(ahead - queued, now);
+        if (remaining < 5) {
+          // A slightly late multi-second chunk can end a burst several
+          // seconds early. Give it one chance to arrive at normal speed.
+          if (!overdue || retried || starved || ahead - queued <= 1) return stop();
+          retried = true;
+          waitUntil = now + 0.5;
+          started = undefined;
+          setRate(original);
+          timer = setTimeout(check, 40);
+          return;
+        }
+        timer = setTimeout(check, Math.min(10, remaining));
+      };
       this.stopCatchUp = stop;
-      // Background tabs can throttle a short timer to a second or more.
-      document.addEventListener("visibilitychange", stop, { signal: listeners.signal });
-      for (const type of ["pause", "seeking", "emptied", "ended"]) {
-        video.addEventListener(type, stop, { signal: listeners.signal });
-      }
-      setRate(rate);
-      this.actionHandler.flashController(this.div);
+      check();
     }
 
     arrangeControls(shadow) {
@@ -229,34 +239,43 @@
       if (this.video.tagName === "VIDEO") this.frames = new VideoFrameStepper(this.video);
 
       const video = this.video;
-      this.bufferHistory = [];
-      const history = this.bufferHistory;
-      const youtube = VSC.YouTubeHandler.matches();
-      this.sampleBuffer = event => {
-        if (event.type !== "timeupdate" || (!youtube && video.duration !== Infinity) ||
-            video.seeking || video.paused || video.playbackRate !== 1 || this.stopCatchUp) {
-          history.length = 0;
-          return;
+      this.liveBuffer = new LiveBuffer();
+      this.bufferListeners = new AbortController();
+      const options = { signal: this.bufferListeners.signal };
+      this.watchBuffer = () => {
+        const playing = !document.hidden && !video.paused && !video.seeking && !video.ended;
+        if (playing && livePlayer(video)) {
+          if (this.bufferTimer !== undefined) return;
+          // timeupdate can be 250 ms apart, too coarse for short live chunks.
+          const sample = () => {
+            if (!this.stopCatchUp) this.liveBuffer.sample(video, performance.now() / 1000);
+          };
+          sample();
+          this.bufferTimer = setInterval(sample, 40);
+        } else {
+          this.resetBuffer();
         }
-        const time = video.currentTime;
-        const ahead = bufferedAhead(video);
-        const previous = history.at(-1);
-        // For a large refill, estimate how much was left just before it.
-        const low = previous && ahead > previous.ahead + 0.1
-          ? previous.time + previous.ahead - time : ahead;
-        history.push({ time, ahead, low });
-        if (history.length > 32) history.shift();
       };
-      video.addEventListener("timeupdate", this.sampleBuffer);
-      video.addEventListener("seeking", this.sampleBuffer);
-      video.addEventListener("emptied", this.sampleBuffer);
+      this.resetBuffer = () => {
+        this.stopCatchUp?.();
+        clearInterval(this.bufferTimer);
+        this.bufferTimer = undefined;
+        this.liveBuffer.reset();
+      };
+      for (const type of ["playing", "durationchange", "seeked"]) {
+        video.addEventListener(type, this.watchBuffer, options);
+      }
+      for (const type of ["pause", "ended", "seeking", "emptied"]) {
+        video.addEventListener(type, this.resetBuffer, options);
+      }
+      // Background tabs can throttle a short timer to a second or more.
+      document.addEventListener("visibilitychange", this.watchBuffer, options);
+      this.watchBuffer();
     }
 
     remove() {
-      this.stopCatchUp?.();
-      this.video.removeEventListener("timeupdate", this.sampleBuffer);
-      this.video.removeEventListener("seeking", this.sampleBuffer);
-      this.video.removeEventListener("emptied", this.sampleBuffer);
+      this.bufferListeners?.abort();
+      this.resetBuffer?.();
       this.frames?.destroy();
       if (this.root) this.config.removeStyles(this.root);
       this.root = null;

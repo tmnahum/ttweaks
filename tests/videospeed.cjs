@@ -427,24 +427,47 @@ async function test(browser, folder) {
   assert.deepEqual(await extensionData(), beforeBlocked);
   console.log("Per-site storage, independent scopes, visibility shortcut, brief feedback and reset passed");
 
-  // Reproduce Twitch and Kick's huge seekable range with an actual MSE
-  // player. Only the first 13 seconds are backed by playable data.
-  await visit("live.test/");
-  await media.evaluate(async video => {
-    const clip = await (await fetch("/30.webm")).arrayBuffer();
-    const source = new MediaSource();
-    source.onsourceopen = () => {
-      URL.revokeObjectURL(video.src);
-      const buffer = source.addSourceBuffer('video/webm; codecs="vp8"');
-      buffer.onupdateend = () => {
-        source.duration = Infinity;
-        source.setLiveSeekableRange(0, 2 ** 30);
+  // Feed the browser timed MSE deliveries. Twitch and Kick
+  // advertise an enormous seekable range. YouTube reports a finite duration.
+  const stream = async ({ finite = false, initial = 2, chunk = 0.5 } = {}) => {
+    await media.evaluate(async (video, { finite, initial, chunk }) => {
+      const clip = await (await fetch("/30.webm")).arrayBuffer();
+      const source = new MediaSource();
+      window.liveSource = source;
+      window.refills = [];
+      window.hold = false;
+      source.onsourceopen = () => {
+        URL.revokeObjectURL(video.src);
+        const buffer = source.addSourceBuffer('video/webm; codecs="vp8"');
+        let end = 0;
+        function append(seconds) {
+          buffer.timestampOffset = end;
+          end += seconds;
+          buffer.appendWindowEnd = end;
+          buffer.appendBuffer(clip);
+        }
+        buffer.addEventListener("updateend", () => {
+          source.duration = finite ? 3600 : Infinity;
+          if (!finite) source.setLiveSeekableRange(0, 2 ** 30);
+          window.refill = () => {
+            window.refills.push(video.buffered.end(0) - video.currentTime);
+            append(chunk);
+          };
+          const timer = setInterval(() => {
+            if (source.readyState !== "open") return clearInterval(timer);
+            if (video.paused || window.hold || buffer.updating) return;
+            window.refill();
+          }, chunk * 1000);
+        }, { once: true });
+        append(initial);
       };
-      buffer.appendBuffer(clip);
-    };
-    video.src = URL.createObjectURL(source);
-  });
-  await page.waitForFunction(() => video.readyState >= 3 && video.seekable.length && video.seekable.end(0) === 2 ** 30);
+      video.src = URL.createObjectURL(source);
+    }, { finite, initial, chunk });
+    await page.waitForFunction(finite => video.readyState >= 3 && video.seekable.length &&
+      video.seekable.end(0) === (finite ? 3600 : 2 ** 30), finite);
+  };
+  await visit("live.test/");
+  await stream();
   await press("g");
   assert.equal(await speed(), 1);
   assert.equal(await time(), 0);
@@ -464,22 +487,83 @@ async function test(browser, folder) {
   await expectSpeed(4);
   await press("d");
   await expectSpeed(1.1);
-  await seek(12.2); // Less than the old one-second minimum.
+  await press("a");
+  await expectSpeed(1);
   const chosenSpeed = await siteData();
+
+  // Once a delivery is overdue, a press must not spend the remaining
+  // buffer on the assumption that more data is just about to arrive.
+  await page.waitForFunction(() => window.refills.length >= 6);
+  await page.evaluate(() => { window.hold = true; });
+  await page.waitForTimeout(700);
+  await press("g");
+  await page.waitForTimeout(75);
+  assert.equal(await speed(), 1);
+  await page.evaluate(() => { window.hold = false; });
+  await expectSpeed(4);
+  await expectSpeed(1);
+  assert.deepEqual(await siteData(), chosenSpeed);
+  assert.equal(await page.evaluate(() => window.moves), 0);
+
+  // A sustained regular cadence should let one press get close to the
+  // next delivery without actually reaching the end of playable media.
+  await visit("steady.test/");
+  await stream();
+  await media.evaluate(video => video.play());
+  await page.waitForFunction(() => window.refills.length >= 4);
+  await page.evaluate(() => {
+    // A rate change can fire waiting and playing within the same frame.
+    // Count waits that actually interrupt playback for at least one frame.
+    window.interrupted = false;
+    video.addEventListener("waiting", () => setTimeout(() => {
+      if (video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) window.interrupted = true;
+    }, 1000 / 30));
+  });
   await press("g");
   await expectSpeed(4);
-  await expectSpeed(1.1);
-  const remaining = 13 - await time();
-  assert(remaining > 0 && remaining < 0.25, `Left ${remaining}s buffered`);
-  assert.equal(await page.evaluate(() => window.moves), 1);
-  assert.deepEqual(await siteData(), chosenSpeed);
-  await page.waitForFunction(() => video.readyState < 3 || video.buffered.end(0) - video.currentTime <= 0.1);
-  await press("g");
-  assert.equal(await speed(), 1.1);
+  await expectSpeed(1);
+  await page.waitForFunction(() => window.refills.length >= 8);
+  const lows = await page.evaluate(() => window.refills.slice(-3));
+  assert(lows.every(value => value > 0 && value < 0.4), `Buffer before arrivals: ${lows}`);
+  assert.equal(await page.evaluate(() => window.interrupted), false);
+  assert.equal(await page.evaluate(() => window.moves), 0);
 
-  // YouTube advertises a finite duration even when the live badge is on.
+  // A multi-second delivery misses the prediction during a burst. Resume
+  // only once new video is playable, then finish catching up.
+  await visit("late.test/");
+  await stream({ initial: 2.7, chunk: 2 });
+  await page.evaluate(async () => {
+    window.hold = true;
+    await video.play();
+    window.refill();
+  });
+  await page.waitForFunction(() => video.currentTime >= 1.9);
+  await press("g");
+  await expectSpeed(4);
+  await expectSpeed(1);
+  await page.evaluate(() => window.refill());
+  await expectSpeed(4);
+  await expectSpeed(1);
+  assert.equal(await page.evaluate(() => window.moves), 0);
+
+  // A manual rate change cancels even a pending catch-up. A stream that
+  // finishes during a burst must also return to the user's selected rate.
+  await visit("cancel.test/");
+  await stream();
+  await page.evaluate(async () => { window.hold = true; await video.play(); });
+  await press("g");
+  await press("d");
+  await expectSpeed(1.1);
+  await page.evaluate(() => { window.hold = false; });
+  await page.waitForFunction(() => window.refills.length >= 2);
+  assert.equal(await speed(), 1.1);
+  await press("g");
+  await expectSpeed(4);
+  await page.evaluate(() => { window.liveSource.duration = 3600; });
+  await expectSpeed(1.1);
+
   await visit("www.youtube.com/watch?v=live");
-  await seek(8.5); // A low-latency stream may have just 4.5 seconds buffered.
+  await stream({ finite: true });
   await page.evaluate(async () => {
     const player = video.closest(".html5-video-player");
     player.insertAdjacentHTML("beforeend", `
@@ -499,7 +583,7 @@ async function test(browser, folder) {
   await expectSpeed(4);
   await media.evaluate(video => video.pause());
   await expectSpeed(1);
-  assert.equal(await page.evaluate(() => window.moves), 1);
+  assert.equal(await page.evaluate(() => window.moves), 0);
   console.log("Live buffer, temporary speed, pause, manual changes and YouTube live badge passed");
 
   await visit();
