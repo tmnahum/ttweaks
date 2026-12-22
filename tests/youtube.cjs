@@ -22,6 +22,7 @@ async function test() {
           <span class="ytSpecIconBadgeShapeIcon">Bell</span><span class="ytSpecIconBadgeShapeBadge">3</span>
         </yt-icon-badge-shape></ytd-notification-topbar-button-renderer>
         <ytd-watch-flexy><div id="related" hidden></div><div id="chat">Chat</div><div id="queue">Queue</div>
+        <div id="movie_player"><div class="ytp-endscreen-content">Recommendations</div><button>Replay</button></div>
         <div id="related" style="width:400px"><div id="promo">Stream the show</div><section><div id="list">Videos</div></section></div>
         </ytd-watch-flexy>`
     }));
@@ -30,6 +31,7 @@ async function test() {
     const none = page.locator(".ytrc-none");
     const related = page.getByRole("button", { name: "Related", exact: true });
     const videos = page.locator("#list");
+    const grid = page.locator(".ytp-endscreen-content");
     const promo = page.locator("#promo");
     const queue = page.locator("#queue");
     const hidden = { state: "hidden" };
@@ -69,11 +71,14 @@ async function test() {
     const badge = page.locator(".ytSpecIconBadgeShapeBadge");
     await settings.getByLabel("Also collapse the notification bell").uncheck();
     await badge.waitFor();
+    await grid.waitFor(hidden);
+    await page.getByText("Replay").waitFor();
     await title("(5) Video");
     await settings.getByLabel("Also collapse the notification bell").check();
     await bell.waitFor(hidden);
     await title("Video");
     await button.click();
+    await grid.waitFor();
     await badge.waitFor();
     await title("(5) Video");
     await button.click();
@@ -99,6 +104,7 @@ async function test() {
     await button.waitFor(hidden);
     await none.waitFor();
     await videos.waitFor(hidden);
+    await grid.waitFor(hidden);
     assert.equal(await related.getAttribute("aria-pressed"), "false");
     await bell.waitFor();
     await badge.waitFor(hidden);

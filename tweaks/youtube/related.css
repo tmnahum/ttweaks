@@ -1,3 +1,7 @@
+body:has(#related:is(.ytrc-closed, .ytrc-collapsed)) #movie_player :is(.ytp-endscreen-content, .ytp-videowall-still) {
+  display: none !important;
+}
+
 /* Closing the sidebar hides all of #related except the toggle. None hides
    only content after the filter bar or its wrappers, preserving promos above. */
 #related.ytrc-closed > :not(.ytrc-toggle),

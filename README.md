@@ -45,6 +45,9 @@ Choose Start collapsed (the default) or Start expanded for each new video.
   closes the sidebar and selects None. Starting expanded opens the sidebar
   with recommendations visible. Reopening preserves your filter selection.
 
+Closing the sidebar or choosing None also hides the recommendation grid
+when playback ends.
+
 The notification bell collapses with the sidebar by default. Choosing None
 hides the notification badge. While either is hidden, YouTube's tab count
 is hidden too, even when **Hide tab counts** is off.
