@@ -18,7 +18,7 @@ async function test() {
     const settings = await browser.newPage();
     await page.route("**/*", route => route.fulfill({
       contentType: "text/html",
-      body: `<ytd-notification-topbar-button-renderer><yt-icon-badge-shape class="ytSpecIconBadgeShapeHost ytSpecIconBadgeShapeTypeNotification">
+      body: `<title>(3) YouTube</title><ytd-notification-topbar-button-renderer><yt-icon-badge-shape class="ytSpecIconBadgeShapeHost ytSpecIconBadgeShapeTypeNotification">
           <span class="ytSpecIconBadgeShapeIcon">Bell</span><span class="ytSpecIconBadgeShapeBadge">3</span>
         </yt-icon-badge-shape></ytd-notification-topbar-button-renderer>
         <ytd-watch-flexy><div id="related" hidden></div><div id="chat">Chat</div><div id="queue">Queue</div>
@@ -41,21 +41,26 @@ async function test() {
       }, url);
     }
     await settings.goto("chrome-extension://" + id + "/settings/index.html");
-    assert.deepEqual(await settings.locator("details[open] summary").allTextContents(), ["All sites", "YouTube"]);
+    assert.deepEqual(await settings.locator("main details[open] summary").allTextContents(), ["All sites", "YouTube"]);
     await settings.getByText("YouTube", { exact: true }).click();
     assert.equal(await settings.getByRole("switch").count(), 1);
     await settings.getByText("YouTube", { exact: true }).click();
     const enabled = settings.getByRole("switch", { name: "Collapse related videos", exact: true });
     const initial = settings.getByLabel("When opening a video");
-    const mode = settings.getByLabel("Mode");
+    const mode = settings.getByRole("combobox", { name: "Mode" });
     assert.equal(await enabled.count(), 1);
-    await settings.locator('input[role="switch"]:disabled').first().waitFor({ state: "detached" });
+    await settings.locator('main input[role="switch"]:disabled').first().waitFor({ state: "detached" });
     assert.equal(await settings.locator('input[role="switch"]:checked').count(), 0);
     assert.equal(await button.count(), 0);
     assert.equal(await mode.inputValue(), "both");
     assert(await settings.getByLabel("Also collapse the notification bell").isChecked());
+    const title = expected => page.waitForFunction(value => document.title === value, expected);
+    await title("(3) YouTube");
     await enabled.check();
     await page.locator("ytd-notification-topbar-button-renderer").waitFor(hidden);
+    await title("YouTube");
+    await page.evaluate(() => document.title = "(5) Video");
+    await title("Video");
     await mode.selectOption("toggle");
     await page.bringToFront();
     const box = await button.boundingBox();
@@ -64,12 +69,16 @@ async function test() {
     const badge = page.locator(".ytSpecIconBadgeShapeBadge");
     await settings.getByLabel("Also collapse the notification bell").uncheck();
     await badge.waitFor();
+    await title("(5) Video");
     await settings.getByLabel("Also collapse the notification bell").check();
     await bell.waitFor(hidden);
+    await title("Video");
     await button.click();
     await badge.waitFor();
+    await title("(5) Video");
     await button.click();
     await bell.waitFor(hidden);
+    await title("Video");
     await navigate("/");
     await badge.waitFor();
     assert(!await videos.isVisible());
@@ -93,6 +102,7 @@ async function test() {
     assert.equal(await related.getAttribute("aria-pressed"), "false");
     await bell.waitFor();
     await badge.waitFor(hidden);
+    await title("Video");
     assert(await bell.locator(".ytSpecIconBadgeShapeIcon").isVisible());
     await related.click();
     await badge.waitFor();
@@ -218,6 +228,8 @@ async function test() {
     await settings.getByRole("button", { name: "Enable all" }).click();
     await settings.getByRole("button", { name: "Disable all" }).waitFor();
     assert.equal(await settings.getByRole("switch", { checked: true }).count(), 3);
+    assert(await settings.locator('[name="website.title"][value="site"]').isChecked());
+    assert(await settings.locator('[name="website.dark"][value="site"]').isChecked());
     await settings.getByRole("button", { name: "Disable all" }).click();
     await settings.locator('input[role="switch"]:checked').first().waitFor({ state: "detached" });
     console.log("YouTube sidebar tests passed");

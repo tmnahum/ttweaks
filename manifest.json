@@ -9,10 +9,11 @@
     "48": "settings/icons/t-48.png",
     "128": "settings/icons/t-128.png"
   },
-  "permissions": ["storage"],
+  "permissions": ["storage", "scripting"],
+  "host_permissions": ["http://*/*", "https://*/*"],
   "background": {
-    "service_worker": "tweaks/videospeed/private.js",
-    "scripts": ["tweaks/videospeed/private.js"]
+    "service_worker": "shared/background.js",
+    "scripts": ["tweaks/videospeed/private.js", "shared/background.js"]
   },
   "action": {
     "default_title": "ttweaks settings",
@@ -28,6 +29,18 @@
       "all_frames": true,
       "match_about_blank": true,
       "js": ["shared/catalog.js", "shared/runtime.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["tweaks/website/website.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "all_frames": true,
+      "match_about_blank": true,
+      "js": ["tweaks/website/dark.js"],
       "run_at": "document_start"
     },
     {

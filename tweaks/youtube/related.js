@@ -42,6 +42,7 @@ function watchRelated({ mode, initial, hideBell }) {
     if (hideBell && video) {
       document.documentElement.classList.toggle("ytrc-hide-bell", !open);
       document.documentElement.classList.toggle("ytrc-hide-badge", noneSelected);
+      ttweaks.setNotificationsHidden(!open || noneSelected);
     }
     root.classList.toggle("ytrc-closed", !open);
     root.classList.toggle("ytrc-collapsed", Boolean(bar && noneSelected));
@@ -66,6 +67,7 @@ function watchRelated({ mode, initial, hideBell }) {
   }
 
   function restoreBell() {
+    ttweaks.setNotificationsHidden(false);
     document.documentElement.classList.remove("ytrc-hide-bell", "ytrc-hide-badge");
   }
 

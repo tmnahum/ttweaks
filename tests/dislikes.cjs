@@ -49,7 +49,7 @@ module.exports = async function testDislikes(page, settings, navigate) {
   const button = metadata.getByRole("button", { name: "Dislike this video" });
   const sidebar = settings.getByRole("switch", { name: "Collapse related videos" });
   await sidebar.check();
-  await settings.getByLabel("Mode").selectOption("toggle");
+  await settings.getByRole("combobox", { name: "Mode" }).selectOption("toggle");
   await page.locator(".ytrc-toggle").waitFor();
   assert(!await toggle.isChecked());
   assert.deepEqual(requests, []);

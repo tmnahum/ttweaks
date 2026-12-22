@@ -2,12 +2,38 @@
 
 A collection of small website tweaks for Chrome and Firefox. Click the toolbar
 icon or open the extension’s options page to manage tweaks by site. All tweaks
-start off. Use **Enable all** or **Disable all** to change every switch while
-keeping each tweak’s settings. Site sections open expanded by default. Changes
+start off. **Enable all** sets Dark mode and Hide tab counts to **Per website**
+and turns on the other tweaks. **Disable all** turns everything off.
+Both buttons preserve your website choices. Changes
 are saved locally in the browser profile and applied to open tabs immediately.
 Reload existing site tabs once after installing or reloading the extension.
 
 ## Included tweaks
+
+### Per website
+
+Dark mode and Hide tab counts each have three settings under **All sites**.
+Choose **Off** or **All** to turn a feature off or on everywhere. Choose
+**Per website** to use your saved choices again.
+
+Selecting **Per website** opens **This website** at the top of the panel.
+Open the toolbar popup on an HTTP or HTTPS page to switch the feature on or
+off for the hostname shown. The standalone options page has no current website.
+Choices apply across tabs and visits, with separate settings for subdomains.
+The extension stores your selected hostnames locally.
+
+- **Dark mode** recolors light surfaces, text and borders as the page changes.
+  It includes open shadow roots and supported embedded pages, which follow
+  the top-level site's setting. It shades background images and gradients
+  behind text while leaving images, videos, canvases and SVG graphics alone.
+  Closed shadow roots and some custom controls can still have contrast issues.
+  The scripting and HTTP/HTTPS host permissions let the browser apply a dark
+  background on enabled sites while the extension reads settings.
+- **Hide tab counts** removes a leading count such as `(12)` from a tab title
+  as the site updates it. Counts elsewhere in the title stay visible. Turning
+  it off restores the latest title supplied by the site.
+
+### Other tweaks
 
 **YouTube · Collapse related videos** controls recommendations on watch pages.
 Choose Start collapsed (the default) or Start expanded for each new video.
@@ -20,7 +46,8 @@ Choose Start collapsed (the default) or Start expanded for each new video.
   with recommendations visible. Reopening preserves your filter selection.
 
 The notification bell collapses with the sidebar by default. Choosing None
-hides the notification badge.
+hides the notification badge. While either is hidden, YouTube's tab count
+is hidden too, even when **Hide tab counts** is off.
 
 **All sites · Video Speed Controller** adds a draggable speed indicator to
 HTML5 video and audio players. When enabled, the controller starts hidden.
@@ -50,9 +77,10 @@ your per-site choices.
 
 Per-site choices use the player origin’s `localStorage`. The site can read,
 change or clear them. Embedded players may have separate storage. If storage
-is blocked, choices last for the current page. The extension keeps no list
-of sites you visit. In private browsing, both per-site and global choices are
-separate from normal browsing and expire when the last private window closes.
+is blocked, choices last for the current page. The controller keeps no
+list of sites you visit. In private browsing, both per-site and global playback
+choices are separate from normal browsing and expire when the last private
+window closes.
 Exports omit per-site and private choices. Reset to defaults makes the
 controller ignore old per-site choices. Clearing site data removes them.
 
@@ -119,9 +147,9 @@ from the pinned source archive with curl, Node.js and npm. No network access
 or build step is required to run the extension.
 
 With `playwright-core` available to Node.js and `CHROME_PATH` set to a
-Chromium binary that supports unpacked extensions, run `node tests/youtube.cjs`
-and `node tests/videospeed.cjs`. The latter uses FFmpeg with libvpx to create
-temporary fixed-rate and variable-rate videos. Set `FFMPEG` if the executable
+Chromium binary that supports unpacked extensions, run `node tests/website.cjs`,
+`node tests/youtube.cjs` and `node tests/videospeed.cjs`. The last test uses
+FFmpeg with libvpx to create temporary fixed-rate and variable-rate videos. Set `FFMPEG` if the executable
 is outside your PATH. The tests use local fixtures and temporary profiles.
 The controller test enables incognito access only in its temporary profile
 to check isolation and cleanup across private windows.
@@ -133,7 +161,9 @@ to check isolation and cleanup across private windows.
    An optional `url` adds a Learn more link.
    Optional settings take a label and a default. Boolean defaults create
    checkboxes, strings create text fields, and a choices map creates a dropdown.
-   Reserve the name `enabled` for the main switch. Set `page` to a path
+   Reserve the name `enabled` for the main switch. Set `perSite: true` to
+   use the three-way selector and a switch for the current website.
+   **Enable all** selects **Per website** for these tweaks. Set `page` to a path
    relative to `settings/` to link to a dedicated settings page.
 2. Create a script under `tweaks/<site>/`. For example, a tweak with a
    boolean `compact` setting could use the following lifecycle.

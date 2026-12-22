@@ -1,14 +1,33 @@
 const statusLine = document.querySelector('[role="status"]');
 const sites = new Map();
+const website = document.querySelector("#website");
 const toggleAll = document.querySelector("#toggle-all");
 const ids = Object.keys(ttweaks.catalog);
 const enabledIds = new Set();
+const allEnabled = () => enabledIds.size === ids.length;
+
+async function currentWebsite() {
+  const { tabs } = globalThis.browser ?? chrome;
+  try {
+    const [tab] = await tabs.query({ active: true, currentWindow: true });
+    if (tab.url && /^https?:/.test(tab.url)) return new URL(tab.url).hostname;
+    return await tabs.sendMessage(tab.id, { type: "website.hostname" }, { frameId: 0 });
+  } catch {
+    // The standalone options page and restricted tabs have no content script.
+    return null;
+  }
+}
 
 toggleAll.addEventListener("click", async () => {
-  const enable = enabledIds.size !== ids.length;
+  const enable = !allEnabled();
   toggleAll.disabled = true;
   try {
-    await ttweaks.storage.local.set(Object.fromEntries(ids.map(id => [id + ".enabled", enable])));
+    const changes = {};
+    for (const id of ids) {
+      if (ttweaks.catalog[id].perSite) changes[id + ".scope"] = enable ? "site" : "off";
+      else changes[id + ".enabled"] = enable;
+    }
+    await ttweaks.storage.local.set(changes);
     statusLine.textContent = "Saved";
   } catch {
     statusLine.textContent = "Couldn’t save changes";
@@ -24,7 +43,16 @@ function element(parent, tag, text) {
   return node;
 }
 
-function addTweak(id, tweak) {
+function addSwitch(parent, label, accessibleName) {
+  const toggle = element(element(parent, "label", label), "input");
+  toggle.type = "checkbox";
+  toggle.setAttribute("role", "switch");
+  if (accessibleName) toggle.setAttribute("aria-label", accessibleName);
+  toggle.disabled = true;
+  return toggle;
+}
+
+function addTweak(id, tweak, hostname) {
   if (!sites.has(tweak.site)) {
     const section = element(document.querySelector("main"), "details");
     section.open = true;
@@ -34,12 +62,49 @@ function addTweak(id, tweak) {
 
   const card = element(sites.get(tweak.site), "article");
   card.dataset.tweak = id;
-  const title = element(card, "label", tweak.title);
-  const toggle = element(title, "input");
-  toggle.type = "checkbox";
-  toggle.setAttribute("role", "switch");
-  toggle.disabled = true;
+  const controls = {};
+  let current;
+  async function save(name, value) {
+    try {
+      await ttweaks.storage.local.set({ [id + "." + name]: value });
+      statusLine.textContent = "Saved";
+    } catch {
+      render(current);
+      statusLine.textContent = "Couldn’t save changes";
+    }
+  }
+
+  let siteSwitch;
+  if (tweak.perSite) {
+    element(card, "h3", tweak.title);
+    siteSwitch = addSwitch(website.querySelector("article"), tweak.title,
+      hostname ? tweak.title + " on " + hostname : tweak.title);
+    siteSwitch.parentElement.hidden = true;
+    siteSwitch.addEventListener("change", () => {
+      const choices = current.sites.filter(site => site !== hostname);
+      if (siteSwitch.checked !== current.siteDefault) choices.push(hostname);
+      save("sites", choices);
+    });
+  } else {
+    controls.enabled = addSwitch(card, tweak.title);
+  }
+
   const description = element(card, "p", tweak.description);
+  if (tweak.perSite) {
+    const group = element(card, "div");
+    group.className = "scopes";
+    group.setAttribute("role", "radiogroup");
+    group.setAttribute("aria-label", tweak.title);
+    for (const [value, text] of [["off", "Off"], ["site", "Per website"], ["all", "All"]]) {
+      const label = element(group, "label");
+      const radio = element(label, "input");
+      radio.type = "radio";
+      radio.name = id;
+      radio.value = value;
+      radio.disabled = true;
+      element(label, "span", text);
+    }
+  }
   if (tweak.url) {
     description.append(" ");
     const link = element(description, "a", "Learn more");
@@ -54,7 +119,6 @@ function addTweak(id, tweak) {
     link.rel = "noopener";
   }
 
-  const controls = { enabled: toggle };
   for (const [name, field] of Object.entries(tweak.settings ?? {})) {
     const row = element(card, "label", field.label);
     if (field.choices) {
@@ -71,12 +135,22 @@ function addTweak(id, tweak) {
     controls[name].disabled = true;
   }
 
-  let current;
   function render(values) {
+    if (tweak.perSite) {
+      for (const radio of card.querySelectorAll('input[type="radio"]')) {
+        radio.checked = values.scope === radio.value;
+        radio.disabled = false;
+      }
+      siteSwitch.disabled = !hostname;
+      siteSwitch.checked = Boolean(hostname) && ttweaks.siteChoice(values, hostname);
+      siteSwitch.parentElement.hidden = values.scope !== "site";
+      website.hidden = !website.querySelector("label:not([hidden])");
+      if (values.scope === "site" && current?.scope !== "site") website.open = true;
+    }
     current = values;
-    if (values.enabled) enabledIds.add(id);
+    if (tweak.perSite ? values.scope !== "off" : values.enabled) enabledIds.add(id);
     else enabledIds.delete(id);
-    toggleAll.textContent = enabledIds.size === ids.length ? "Disable all" : "Enable all";
+    toggleAll.textContent = allEnabled() ? "Disable all" : "Enable all";
     for (const [name, control] of Object.entries(controls)) {
       control.disabled = name !== "enabled" && !values.enabled;
       if (control.type === "checkbox") control.checked = values[name];
@@ -84,21 +158,18 @@ function addTweak(id, tweak) {
     }
   }
 
-  card.addEventListener("change", async ({ target }) => {
+  card.addEventListener("change", ({ target }) => {
+    if (target.type === "radio") return save("scope", target.value);
     const name = Object.keys(controls).find(key => controls[key] === target);
-    const value = target.type === "checkbox" ? target.checked : target.value;
-    try {
-      await ttweaks.storage.local.set({ [id + "." + name]: value });
-      statusLine.textContent = "Saved";
-    } catch {
-      render(current);
-      statusLine.textContent = "Couldn’t save changes";
-    }
+    save(name, target.type === "checkbox" ? target.checked : target.value);
   });
   return ttweaks.observe(id, render);
 }
 
-Promise.all(ids.map(id => addTweak(id, ttweaks.catalog[id]))).then(() => {
+currentWebsite().then(async hostname => {
+  website.querySelector("p").textContent = hostname ||
+    "Open ttweaks from the toolbar on a website to change these switches.";
+  await Promise.all(ids.map(id => addTweak(id, ttweaks.catalog[id], hostname)));
   toggleAll.disabled = false;
 }).catch(() => {
   statusLine.textContent = "Couldn’t load settings";

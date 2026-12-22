@@ -1,6 +1,20 @@
 const ttweaks = {
   storage: globalThis.browser?.storage ?? chrome.storage,
   catalog: {
+    "website.dark": {
+      site: "All sites",
+      perSite: true,
+      title: "Dark mode",
+      description: "Darken light backgrounds and adjust text colors.",
+      enabled: false
+    },
+    "website.title": {
+      site: "All sites",
+      perSite: true,
+      title: "Hide tab counts",
+      description: "Remove counts like (12) from the start of tab titles.",
+      enabled: false
+    },
     videospeed: {
       site: "All sites",
       title: "Video Speed Controller",
@@ -37,12 +51,18 @@ const ttweaks = {
   },
 
   defaults(id) {
-    const { enabled, settings } = this.catalog[id];
-    const values = { [id + ".enabled"]: enabled };
+    const { enabled, settings, perSite } = this.catalog[id];
+    const values = perSite
+      ? { [id + ".scope"]: "off", [id + ".sites"]: [], [id + ".siteDefault"]: false }
+      : { [id + ".enabled"]: enabled };
     for (const [name, field] of Object.entries(settings ?? {})) {
       values[id + "." + name] = field.default;
     }
     return values;
+  },
+
+  siteChoice({ sites, siteDefault }, hostname) {
+    return siteDefault !== sites.includes(hostname);
   },
 
   // Subscribe before reading so a change during startup cannot be lost.
@@ -72,8 +92,29 @@ const ttweaks = {
       }
       if (ready && changed) update();
     });
-    const keys = id === "youtube.related" ? { ...defaults, "youtube.none.enabled": false } : defaults;
+    const keys = { ...defaults };
+    if (id === "youtube.related") keys["youtube.none.enabled"] = false;
+    if (this.catalog[id].perSite) {
+      keys[id + ".scope"] = null;
+      keys[id + ".enabled"] = false;
+      keys[id + ".exceptions"] = [];
+    }
     return this.storage.local.get(keys).then(async saved => {
+      // Keep both opt-in and opt-out lists from the former two-switch panel.
+      if (this.catalog[id].perSite && saved[id + ".scope"] === null) {
+        const enabled = saved[id + ".enabled"];
+        const sites = saved[id + ".exceptions"];
+        saved[id + ".scope"] = "off";
+        if (sites.length || enabled) {
+          const migrated = {
+            [id + ".scope"]: sites.length ? "site" : "all",
+            [id + ".sites"]: sites,
+            [id + ".siteDefault"]: enabled && sites.length > 0
+          };
+          await this.storage.local.set(migrated);
+          Object.assign(saved, migrated);
+        }
+      }
       // Fold the former independent None switch into the shared control.
       if (id === "youtube.related" && saved["youtube.none.enabled"]) {
         const migrated = {

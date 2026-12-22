@@ -20,7 +20,7 @@
 }
 body { min-width: 340px; max-width: 600px; margin: auto; padding: 12px; }
 header, label { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-header { flex-wrap: wrap; }
+header button { flex: none; }
 header span { margin-left: auto; }
 button { background: var(--card); color: var(--accent); border: 1px solid currentColor; border-radius: 6px; padding: 4px 9px; font: inherit; font-weight: 600; cursor: pointer; }
 button:hover { background: var(--accent); color: var(--card); border-color: var(--accent); }
@@ -28,8 +28,9 @@ h1 { margin: 0; letter-spacing: -1px; font-size: 20px; }
 summary { cursor: pointer; padding: 10px 0 6px; color: var(--accent); }
 h2 { display: inline; font-size: 13px; }
 article { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 6px; }
-label:first-child { font-weight: 650; font-size: 14px; cursor: pointer; }
-label + label, p + label { margin-top: 8px; font-size: 13px; }
+article > label:first-child, h3 { margin: 0; font-weight: 650; font-size: 14px; }
+article > label:first-child, #website label, .scopes label { cursor: pointer; }
+article > label + label, p + label { margin-top: 8px; font-size: 13px; }
 span, p { color: var(--muted); font-size: 13px; }
 p { margin: 2px 0 0; }
 a { color: var(--accent); white-space: nowrap; }
@@ -41,3 +42,29 @@ input[role=switch]:checked::before { transform: translateX(16px); }
 :disabled { opacity: .55; }
 a { display: inline-block; margin-top: 6px; color: var(--accent); font-size: 13px; font-weight: 600; text-underline-offset: 3px; }
 a[target=_blank]::after { content: " ↗"; }
+details > p { margin: 0 0 6px; overflow-wrap: anywhere; }
+#website label[hidden] { display: none; }
+#website label { font-size: 14px; font-weight: 600; margin: 0; }
+#website label:not([hidden]) ~ label { margin-top: 10px; }
+.scopes {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr 1fr;
+  gap: 3px;
+  margin-top: 8px;
+  padding: 3px;
+  background: var(--line);
+  border-radius: 7px;
+}
+.scopes label { position: relative; }
+.scopes input { position: absolute; inset: 0; opacity: 0; cursor: pointer; margin: 0; }
+.scopes span {
+  flex: 1;
+  text-align: center;
+  padding: 4px 6px;
+  border-radius: 5px;
+  color: inherit;
+  font-weight: 600;
+}
+.scopes label:hover span { background: var(--card); }
+.scopes input:checked + span { background: var(--accent); color: var(--card); }
+.scopes input:focus-visible + span { outline: 2px solid currentColor; outline-offset: 1px; }
