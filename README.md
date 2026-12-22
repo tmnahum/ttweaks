@@ -55,8 +55,11 @@ Press **W** to show or hide it. Hover for seek and speed buttons or double-click
 to reset. On supported browsers, click the first button to toggle
 Picture-in-Picture. Entering it clears the video’s opt-out flag. Browser and
 page permissions still apply.
-Press **G** or click **▶│** to jump 0.1 seconds before the latest seekable
-point. This can catch up a livestream or skip to the end of a recording.
+Press **G** or click **▶▶** beside Picture-in-Picture to catch up on a
+playing livestream. Playback runs at 4× and returns to your chosen speed
+with a target of 0.1 seconds of video left between deliveries. Late arrivals
+can still cause buffering. On YouTube, the controller uses the Live button
+when available. On recordings, the same control skips to the end.
 Turning the tweak off removes the controls and shortcuts from open tabs.
 
 Open **Controller settings** in its own tab to edit keyboard and wheel
@@ -86,7 +89,7 @@ window closes.
 Exports omit per-site and private choices. Reset to defaults makes the
 controller ignore old per-site choices. Clearing site data removes them.
 
-All 13 built-in shortcuts stay in the list. A reset arrow appears only on changed
+All 14 built-in shortcuts stay in the list. A reset arrow appears only on changed
 rows and restores the original key and value. **×** clears the key and keeps
 the value. Choose **Save** to apply the changes. Extra shortcuts added with
 **Add New** can be removed.
@@ -95,7 +98,7 @@ the value. Choose **Save** to apply the changes. Extra shortcuts added with
 | --- | --- |
 | A / D | Slow down / speed up by 0.1× |
 | Z / X | Go back / forward 10 seconds |
-| G | Seek to end or live edge |
+| G | Catch up live or skip to the end of a recording |
 | E / S | Toggle normal speed (1×) / preferred speed (1.8×) |
 | W | Show or hide the controller and remember the choice |
 | Q / R | Set a marker / jump to the marker |

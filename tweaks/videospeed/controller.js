@@ -5,13 +5,14 @@
   const { stateManager, siteHandlerManager, logger } = VSC;
   VSC.inIframe = VSC.DomUtils.inIframe;
 
-  function seekEnd(media) {
-    const ranges = media.seekable;
-    const last = ranges.length - 1;
-    if (last < 0) return;
-    // Leave a little playable media ahead of the seek, even on a live stream.
-    const target = Math.max(ranges.start(last), ranges.end(last) - 0.1);
-    if (Number.isFinite(target) && target > media.currentTime) media.currentTime = target;
+  function bufferedAhead(media) {
+    const { currentTime, buffered } = media;
+    for (let i = 0; i < buffered.length; i++) {
+      if (buffered.start(i) <= currentTime && currentTime < buffered.end(i)) {
+        return buffered.end(i) - currentTime;
+      }
+    }
+    return 0;
   }
 
   class Shortcuts extends VSC.EventManager {
@@ -49,53 +50,133 @@
 
     executeAction(action, value, media, event, options) {
       if (action === "seekEnd") {
-        if (!event?.repeat) seekEnd(media);
+        if (!event?.repeat) media.vsc.seekEnd();
       } else if (isFrameAction(action)) {
         media.vsc.frames?.step(action === "nextFrame" ? 1 : -1, event, this.config.settings.exclusiveKeys);
       } else {
+        // Relative speed commands must start from the user's chosen rate.
+        if (["slower", "faster", "reset", "fast"].includes(action)) media.vsc.stopCatchUp?.();
         super.executeAction(action, value, media, event, options);
       }
     }
   }
 
   class Controller extends VSC.VideoController {
+    seekEnd() {
+      const video = this.video;
+      // YouTube gives live media a finite duration that can extend an hour
+      // into the future. Let the player map a DVR position back to live.
+      const player = VSC.YouTubeHandler.matches() ? video.closest(".html5-video-player") : null;
+      const badge = player?.querySelector("button.ytp-live-badge");
+      const atLive = badge?.classList.contains("ytp-live-badge-is-livehead");
+      if (video.duration === Infinity || atLive || player?.querySelector(".ytp-time-display.ytp-live")) {
+        if (video.paused || video.seeking || video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) return;
+        if (badge && !badge.disabled && !atLive) badge.click();
+        else this.catchUp();
+        return;
+      }
+
+      const ranges = video.seekable;
+      const last = ranges.length - 1;
+      if (last < 0) return;
+      const target = Math.max(ranges.start(last), ranges.end(last) - 0.1);
+      if (Number.isFinite(target) && target > video.currentTime) video.currentTime = target;
+    }
+
+    catchUp() {
+      // Twitch and Kick expose a synthetic seekable end. Even seeking
+      // inside the buffer can flush it, so consume the excess in place.
+      const video = this.video;
+      const original = video.playbackRate;
+      const rate = 4;
+      const target = 0.1;
+      const start = video.currentTime;
+      // A segment arriving just before the click can temporarily inflate
+      // the buffer. Aim for 100 ms at its recent low point between deliveries.
+      let low = bufferedAhead(video);
+      for (const sample of this.bufferHistory) {
+        if (start - sample.time <= 8) low = Math.min(low, sample.low);
+      }
+      if (this.stopCatchUp || original >= rate || low <= target) return;
+
+      // The live stream advances at 1× during the burst.
+      const duration = 1000 * (low - target) / (rate - 1);
+      if (duration < 20) return; // Too short to reliably apply and restore the rate.
+      const started = performance.now();
+      const setRate = speed => {
+        // Keep this temporary rate out of preferences and player speed menus.
+        this.actionHandler.writeRate(video, speed, { suppressEchoPropagation: true });
+        this.actionHandler.syncIndicator(video, speed);
+      };
+      const listeners = new AbortController();
+      const stop = () => {
+        clearTimeout(timer);
+        clearInterval(bufferCheck);
+        listeners.abort();
+        this.stopCatchUp = null;
+        if (video.playbackRate === rate) setRate(original);
+      };
+      const timer = setTimeout(stop, duration);
+      // Chromium can briefly drop readyState on a rate change even with
+      // plenty buffered. Require two low samples before treating it as a stall.
+      let waiting = false;
+      const bufferCheck = setInterval(() => {
+        const starved = video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA;
+        // The media clock can lag the rate change. Account for frames
+        // already queued at 4×, even if no new segment has arrived.
+        const projected = start + rate * (performance.now() - started) / 1000;
+        const queued = Math.max(0, projected - video.currentTime);
+        if (video.playbackRate !== rate || (waiting && starved) ||
+            bufferedAhead(video) <= target + queued) stop();
+        waiting = starved;
+      }, 10);
+      this.stopCatchUp = stop;
+      // Background tabs can throttle a short timer to a second or more.
+      document.addEventListener("visibilitychange", stop, { signal: listeners.signal });
+      for (const type of ["pause", "seeking", "emptied", "ended"]) {
+        video.addEventListener(type, stop, { signal: listeners.signal });
+      }
+      setRate(rate);
+      this.actionHandler.flashController(this.div);
+    }
+
     arrangeControls(shadow) {
       const controls = shadow.querySelector("#controls");
       controls.querySelector('[data-action="faster"]').after(controls.querySelector('[data-action="rewind"]'));
+      shadow.querySelector(".draggable").style.marginRight = "0";
 
       const video = this.video;
-      const end = document.createElement("button");
-      end.dataset.action = "seekEnd";
-      end.title = "Seek to end (live edge on streams)";
-      end.setAttribute("aria-label", end.title);
-      end.textContent = "▶│";
-      end.addEventListener("touchstart", event => event.stopPropagation());
-      end.addEventListener("click", event => {
-        event.stopPropagation();
-        seekEnd(video);
-      });
-      controls.querySelector('[data-action="advance"]').after(end);
+      const addButton = (action, title, onClick) => {
+        const button = document.createElement("button");
+        button.dataset.action = action;
+        button.title = title;
+        button.setAttribute("aria-label", title);
+        // Use the same line box and padding as the text buttons.
+        button.style.position = "relative";
+        button.textContent = "\u00a0\u00a0";
+        button.addEventListener("touchstart", event => event.stopPropagation());
+        button.addEventListener("click", event => {
+          event.stopPropagation();
+          onClick();
+        });
+        controls.prepend(button);
+        return button;
+      };
+
+      const end = addButton("seekEnd", "Catch up live or seek to end", () => this.seekEnd());
+      end.style.marginRight = "0.8em";
+      const arrows = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      arrows.setAttribute("viewBox", "0 0 18 12");
+      arrows.style.cssText = "position:absolute; inset:0; margin:auto; width:1.1em; height:0.8em";
+      const path = document.createElementNS(arrows.namespaceURI, "path");
+      path.setAttribute("d", "M1 1L8 6L1 11Z M10 1L17 6L10 11Z");
+      path.style.cssText = "fill:currentColor; stroke:currentColor; stroke-linejoin:round";
+      arrows.append(path);
+      end.append(arrows);
 
       if (!video.requestPictureInPicture) return;
 
-      shadow.querySelector(".draggable").style.marginRight = "0";
-      const button = document.createElement("button");
-      button.dataset.action = "pip";
-      button.title = "Toggle Picture-in-Picture";
-      button.setAttribute("aria-label", button.title);
-      // Use the same line box and padding as the text buttons.
-      button.style.position = "relative";
-      button.style.marginRight = "0.8em";
-      button.textContent = "\u00a0\u00a0";
-      const icon = document.createElement("span");
-      icon.style.cssText = `position:absolute; inset:0; margin:auto; width:1em; height:0.7em; border:0.1em solid currentColor;
-        border-radius:0.15em; background:linear-gradient(currentColor,currentColor) right 0.1em bottom 0.1em / 50% 50% no-repeat`;
-      button.append(icon);
-      controls.prepend(button);
-
-      button.addEventListener("touchstart", event => event.stopPropagation());
-      button.addEventListener("click", async event => {
-        event.stopPropagation();
+      const button = addButton("pip", "Toggle Picture-in-Picture", async () => {
         try {
           if (video.getRootNode().pictureInPictureElement === video) {
             await document.exitPictureInPicture();
@@ -108,6 +189,10 @@
           button.title = "Picture-in-Picture unavailable for this video";
         }
       });
+      const icon = document.createElement("span");
+      icon.style.cssText = `position:absolute; inset:0; margin:auto; width:1em; height:0.7em; border:0.1em solid currentColor;
+        border-radius:0.15em; background:linear-gradient(currentColor,currentColor) right 0.1em bottom 0.1em / 50% 50% no-repeat`;
+      button.append(icon);
     }
 
     initializeControls() {
@@ -142,9 +227,36 @@
       super.setupEventHandlers();
       this.updateVisibility();
       if (this.video.tagName === "VIDEO") this.frames = new VideoFrameStepper(this.video);
+
+      const video = this.video;
+      this.bufferHistory = [];
+      const history = this.bufferHistory;
+      const youtube = VSC.YouTubeHandler.matches();
+      this.sampleBuffer = event => {
+        if (event.type !== "timeupdate" || (!youtube && video.duration !== Infinity) ||
+            video.seeking || video.paused || video.playbackRate !== 1 || this.stopCatchUp) {
+          history.length = 0;
+          return;
+        }
+        const time = video.currentTime;
+        const ahead = bufferedAhead(video);
+        const previous = history.at(-1);
+        // For a large refill, estimate how much was left just before it.
+        const low = previous && ahead > previous.ahead + 0.1
+          ? previous.time + previous.ahead - time : ahead;
+        history.push({ time, ahead, low });
+        if (history.length > 32) history.shift();
+      };
+      video.addEventListener("timeupdate", this.sampleBuffer);
+      video.addEventListener("seeking", this.sampleBuffer);
+      video.addEventListener("emptied", this.sampleBuffer);
     }
 
     remove() {
+      this.stopCatchUp?.();
+      this.video.removeEventListener("timeupdate", this.sampleBuffer);
+      this.video.removeEventListener("seeking", this.sampleBuffer);
+      this.video.removeEventListener("emptied", this.sampleBuffer);
       this.frames?.destroy();
       if (this.root) this.config.removeStyles(this.root);
       this.root = null;

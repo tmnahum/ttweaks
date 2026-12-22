@@ -11,7 +11,7 @@ const actions = {
   slower: ["Decrease speed", "×", 0.1],
   faster: ["Increase speed", "×", 0.1],
   rewind: ["Rewind", "s", 10],
-  seekEnd: ["Seek to end"],
+  seekEnd: ["Catch up / seek to end"],
   advance: ["Advance", "s", 10],
   reset: ["Reset speed", "×", 1],
   fast: ["Preferred speed", "×", 1.8],

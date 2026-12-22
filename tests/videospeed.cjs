@@ -427,6 +427,81 @@ async function test(browser, folder) {
   assert.deepEqual(await extensionData(), beforeBlocked);
   console.log("Per-site storage, independent scopes, visibility shortcut, brief feedback and reset passed");
 
+  // Reproduce Twitch and Kick's huge seekable range with an actual MSE
+  // player. Only the first 13 seconds are backed by playable data.
+  await visit("live.test/");
+  await media.evaluate(async video => {
+    const clip = await (await fetch("/30.webm")).arrayBuffer();
+    const source = new MediaSource();
+    source.onsourceopen = () => {
+      URL.revokeObjectURL(video.src);
+      const buffer = source.addSourceBuffer('video/webm; codecs="vp8"');
+      buffer.onupdateend = () => {
+        source.duration = Infinity;
+        source.setLiveSeekableRange(0, 2 ** 30);
+      };
+      buffer.appendBuffer(clip);
+    };
+    video.src = URL.createObjectURL(source);
+  });
+  await page.waitForFunction(() => video.readyState >= 3 && video.seekable.length && video.seekable.end(0) === 2 ** 30);
+  await press("g");
+  assert.equal(await speed(), 1);
+  assert.equal(await time(), 0);
+  await media.evaluate(video => video.play());
+  await press("w");
+  await indicator.hover();
+  const beforeCatchUp = await siteData();
+  await controller.locator('[data-action="seekEnd"] svg').click();
+  await expectSpeed(4);
+  await press("g");
+  await press("Backslash");
+  await expectSpeed(1);
+  assert.deepEqual(await siteData(), beforeCatchUp);
+  assert.equal(await page.evaluate(() => window.moves), 0);
+  await media.evaluate(video => video.play());
+  await press("g");
+  await expectSpeed(4);
+  await press("d");
+  await expectSpeed(1.1);
+  await seek(12.2); // Less than the old one-second minimum.
+  const chosenSpeed = await siteData();
+  await press("g");
+  await expectSpeed(4);
+  await expectSpeed(1.1);
+  const remaining = 13 - await time();
+  assert(remaining > 0 && remaining < 0.25, `Left ${remaining}s buffered`);
+  assert.equal(await page.evaluate(() => window.moves), 1);
+  assert.deepEqual(await siteData(), chosenSpeed);
+  await page.waitForFunction(() => video.readyState < 3 || video.buffered.end(0) - video.currentTime <= 0.1);
+  await press("g");
+  assert.equal(await speed(), 1.1);
+
+  // YouTube advertises a finite duration even when the live badge is on.
+  await visit("www.youtube.com/watch?v=live");
+  await seek(8.5); // A low-latency stream may have just 4.5 seconds buffered.
+  await page.evaluate(async () => {
+    const player = video.closest(".html5-video-player");
+    player.insertAdjacentHTML("beforeend", `
+      <span class="ytp-time-display ytp-live"></span>
+      <button class="ytp-live-badge">Live</button>`);
+    window.goLive = 0;
+    player.querySelector(".ytp-live-badge").onclick = event => {
+      window.goLive++;
+      event.target.classList.add("ytp-live-badge-is-livehead");
+      event.target.disabled = true;
+    };
+    await video.play();
+  });
+  await press("g");
+  assert.equal(await page.evaluate(() => window.goLive), 1);
+  await press("g");
+  await expectSpeed(4);
+  await media.evaluate(video => video.pause());
+  await expectSpeed(1);
+  assert.equal(await page.evaluate(() => window.moves), 1);
+  console.log("Live buffer, temporary speed, pause, manual changes and YouTube live badge passed");
+
   await visit();
   await options.bringToFront();
   for (const index of [1, 10, 11]) await clear(index);
@@ -454,11 +529,15 @@ async function test(browser, folder) {
   const pipBox = await pip.boundingBox();
   const number = await indicator.boundingBox();
   let previous = pipBox;
-  for (const action of ["slower", "faster", "rewind", "advance"]) {
+  for (const action of ["seekEnd", "slower", "faster", "rewind", "advance"]) {
     const box = await controller.locator(`button[data-action="${action}"]`).boundingBox();
     assert(previous.x + previous.width <= box.x);
+    if (action === "seekEnd") {
+      assert.equal(box.width, pipBox.width);
+      assert(box.x - pipBox.x - pipBox.width < 6);
+    }
     if (action === "slower") {
-      assert(box.x - pipBox.x - pipBox.width > pipBox.x - number.x - number.width);
+      assert(box.x - previous.x - previous.width > pipBox.x - number.x - number.width);
     }
     previous = box;
     assert.equal(pipBox.height, box.height);
