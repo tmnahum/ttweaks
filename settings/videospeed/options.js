@@ -11,6 +11,7 @@ const actions = {
   slower: ["Decrease speed", "×", 0.1],
   faster: ["Increase speed", "×", 0.1],
   rewind: ["Rewind", "s", 10],
+  seekEnd: ["Seek to end"],
   advance: ["Advance", "s", 10],
   reset: ["Reset speed", "×", 1],
   fast: ["Preferred speed", "×", 1.8],
@@ -118,7 +119,7 @@ function builtInBindings(bindings) {
   const builtIns = defaults.map(preset => {
     const matches = item => item.action === preset.action;
     let index = remaining.findIndex(item => item.predefined && matches(item));
-    if (index < 0 && ["previousFrame", "nextFrame", "pause"].includes(preset.action)) {
+    if (index < 0 && ["previousFrame", "nextFrame", "pause", "seekEnd"].includes(preset.action)) {
       index = remaining.findIndex(matches);
       // If the first pause row was deleted, keep the second in its own slot.
       if (preset.code === "Backslash" && remaining[index]?.code === "Backquote" &&
@@ -358,7 +359,7 @@ function importProfile(data) {
       typeof profile.customCSS !== "string" || typeof profile.blacklist !== "string" ||
       (profile.lastSpeed !== null && VSC.normalizeSpeed(profile.lastSpeed) !== profile.lastSpeed) ||
       (data.siteRules != null && !Array.isArray(data.siteRules))) throw new Error("Invalid controller settings.");
-  profile.keyBindings = builtInBindings(data.keyBindings.map(importBinding));
+  profile.keyBindings = builtInBindings(videoSpeed.withSeekEnd(data.keyBindings.map(importBinding)));
   if (data.siteRules || data.blacklist != null) profile.siteRules = VSC.selectSiteRules(data);
   return profile;
 }

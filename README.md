@@ -55,6 +55,8 @@ Press **W** to show or hide it. Hover for seek and speed buttons or double-click
 to reset. On supported browsers, click the first button to toggle
 Picture-in-Picture. Entering it clears the video’s opt-out flag. Browser and
 page permissions still apply.
+Press **G** or click **▶│** to jump 0.1 seconds before the latest seekable
+point. This can catch up a livestream or skip to the end of a recording.
 Turning the tweak off removes the controls and shortcuts from open tabs.
 
 Open **Controller settings** in its own tab to edit keyboard and wheel
@@ -93,6 +95,7 @@ the value. Choose **Save** to apply the changes. Extra shortcuts added with
 | --- | --- |
 | A / D | Slow down / speed up by 0.1× |
 | Z / X | Go back / forward 10 seconds |
+| G | Seek to end or live edge |
 | E / S | Toggle normal speed (1×) / preferred speed (1.8×) |
 | W | Show or hide the controller and remember the choice |
 | Q / R | Set a marker / jump to the marker |

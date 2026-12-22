@@ -5,6 +5,15 @@
   const { stateManager, siteHandlerManager, logger } = VSC;
   VSC.inIframe = VSC.DomUtils.inIframe;
 
+  function seekEnd(media) {
+    const ranges = media.seekable;
+    const last = ranges.length - 1;
+    if (last < 0) return;
+    // Leave a little playable media ahead of the seek, even on a live stream.
+    const target = Math.max(ranges.start(last), ranges.end(last) - 0.1);
+    if (Number.isFinite(target) && target > media.currentTime) media.currentTime = target;
+  }
+
   class Shortcuts extends VSC.EventManager {
     isTypingContext(target) {
       return super.isTypingContext(target) || target.closest?.('select, [role="textbox"], [role="searchbox"]');
@@ -39,7 +48,9 @@
     }
 
     executeAction(action, value, media, event, options) {
-      if (isFrameAction(action)) {
+      if (action === "seekEnd") {
+        if (!event?.repeat) seekEnd(media);
+      } else if (isFrameAction(action)) {
         media.vsc.frames?.step(action === "nextFrame" ? 1 : -1, event, this.config.settings.exclusiveKeys);
       } else {
         super.executeAction(action, value, media, event, options);
@@ -53,6 +64,18 @@
       controls.querySelector('[data-action="faster"]').after(controls.querySelector('[data-action="rewind"]'));
 
       const video = this.video;
+      const end = document.createElement("button");
+      end.dataset.action = "seekEnd";
+      end.title = "Seek to end (live edge on streams)";
+      end.setAttribute("aria-label", end.title);
+      end.textContent = "▶│";
+      end.addEventListener("touchstart", event => event.stopPropagation());
+      end.addEventListener("click", event => {
+        event.stopPropagation();
+        seekEnd(video);
+      });
+      controls.querySelector('[data-action="advance"]').after(end);
+
       if (!video.requestPictureInPicture) return;
 
       shadow.querySelector(".draggable").style.marginRight = "0";

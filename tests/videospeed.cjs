@@ -106,7 +106,7 @@ async function test(browser, folder) {
     ["slower", "KeyA", 0.1], ["faster", "KeyD", 0.1], ["rewind", "KeyZ", 10], ["advance", "KeyX", 10],
     ["reset", "KeyE", 1], ["fast", "KeyS", 1.8], ["display", "KeyW", 0], ["mark", "KeyQ", 0],
     ["jump", "KeyR", 0], ["previousFrame", "Comma", 0], ["nextFrame", "Period", 0],
-    ["pause", "Backslash", 0], ["pause", "Backquote", 0]
+    ["pause", "Backslash", 0], ["pause", "Backquote", 0], ["seekEnd", "KeyG", 0]
   ]);
   assert.deepEqual(defaults.siteRules.map(rule => [rule.pattern, rule.enabled]),
     [["imgur.com", true], ["teams.microsoft.com", false], ["meet.google.com", false]]);
@@ -127,6 +127,7 @@ async function test(browser, folder) {
   assert(defaults.keyBindings.every(binding => binding.predefined));
   const original = structuredClone(defaults);
   for (const key of ["speedScope", "visibilityScope", "lastHidden"]) delete original[key];
+  original.keyBindings.pop();
   for (const binding of original.keyBindings.slice(9)) binding.predefined = false;
   Object.assign(original.keyBindings[9], { action: "rewind", value: 0.01 });
   Object.assign(original.keyBindings[10], { action: "advance", value: 0.01 });
@@ -152,9 +153,9 @@ async function test(browser, folder) {
   const reset = i => rows.nth(i).locator(".reset-binding").click();
   const arrows = rows.locator(".reset-binding:visible");
   const clear = i => rows.nth(i).locator(".clear-binding").click();
-  assert.equal(await rows.locator("select:disabled").count(), 13);
+  assert.equal(await rows.locator("select:disabled").count(), 14);
   assert.equal(await arrows.count(), 0);
-  assert.equal(await rows.locator(".clear-binding").count(), 13);
+  assert.equal(await rows.locator(".clear-binding").count(), 14);
   assert.equal(await rows.locator(".remove").count(), 0);
   const amount = rows.first().locator(".customValue");
   await amount.fill("0.25");
@@ -176,18 +177,19 @@ async function test(browser, folder) {
   // Simulate a 1.1.0 profile with an edited frame key, a deleted pause key
   // and an additional custom shortcut for an existing action.
   const legacy = structuredClone(defaults.keyBindings);
+  legacy.pop();
   for (const binding of legacy.slice(9)) binding.predefined = false;
   Object.assign(legacy[9], { code: "KeyP", displayKey: "p", key: 80, keyCode: 80 });
   legacy.splice(11, 1);
   legacy.push({ ...legacy[0], predefined: false, code: "KeyB", displayKey: "b", key: 66, keyCode: 66 });
   await options.evaluate(keyBindings => chrome.storage.local.set({ "videospeed.keyBindings": keyBindings }), legacy);
-  await rows.nth(13).waitFor();
+  await rows.nth(14).waitFor();
   assert.equal(await arrows.count(), 2);
   assert.equal(await field(9).inputValue(), "P");
   assert.equal(await field(11).inputValue(), "");
   assert.equal(await field(12).inputValue(), "`");
-  assert.equal(await field(13).inputValue(), "B");
-  await rows.nth(13).locator(".remove").click();
+  assert.equal(await field(14).inputValue(), "B");
+  await rows.nth(14).locator(".remove").click();
   await reset(9);
   assert.equal(await arrows.count(), 1);
   await reset(11);
@@ -196,14 +198,14 @@ async function test(browser, folder) {
   await rows.first().locator(".customValue").fill("0.35");
   await clear(0);
   assert.equal(await rows.first().locator(".customValue").inputValue(), "0.35");
-  for (let i = 1; i < 13; i++) await clear(i);
+  for (let i = 1; i < 14; i++) await clear(i);
   await save();
   await options.reload();
   await rows.nth(12).waitFor();
   assert(await options.locator("#unassignedVisibility").isVisible());
-  assert.equal(await arrows.count(), 13);
+  assert.equal(await arrows.count(), 14);
   const cleared = await exportProfile();
-  assert.equal(cleared.keyBindings.length, 13);
+  assert.equal(cleared.keyBindings.length, 14);
   for (const binding of cleared.keyBindings) {
     assert(binding.predefined);
     assert.equal(binding.code, null);
@@ -213,11 +215,11 @@ async function test(browser, folder) {
     assert.equal(binding.modifiers, undefined);
   }
   assert.equal(cleared.keyBindings[0].value, 0.35);
-  await reset(12);
-  assert.equal(await arrows.count(), 12);
-  assert.equal(await field(12).inputValue(), "`");
+  await reset(13);
+  assert.equal(await arrows.count(), 13);
+  assert.equal(await field(13).inputValue(), "G");
   assert.equal(await field(11).inputValue(), "");
-  for (let i = 0; i < 12; i++) await reset(i);
+  for (let i = 0; i < 13; i++) await reset(i);
   assert.equal(await arrows.count(), 0);
   await save();
   assert.deepEqual(await exportProfile(), defaults);
@@ -474,6 +476,13 @@ async function test(browser, folder) {
   await page.waitForFunction(() => !document.querySelector("video").paused);
   await press("Backquote");
   assert(await media.evaluate(video => video.paused));
+  await controller.locator('[data-action="seekEnd"]').click();
+  await idle();
+  assert.equal(await time(), 12.9);
+  await seek(1);
+  await press("g");
+  await idle();
+  assert.equal(await time(), 12.9);
   await seek(1.25);
   await press("q");
   await press("x");

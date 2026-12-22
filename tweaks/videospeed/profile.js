@@ -27,7 +27,8 @@ const videoSpeed = {
       { action: "previousFrame", code: "Comma", displayKey: ",", key: 188, keyCode: 188, predefined: true, value: 0 },
       { action: "nextFrame", code: "Period", displayKey: ".", key: 190, keyCode: 190, predefined: true, value: 0 },
       { action: "pause", code: "Backslash", displayKey: "\\", key: 220, keyCode: 220, predefined: true, value: 0 },
-      { action: "pause", code: "Backquote", displayKey: "`", key: 192, keyCode: 192, predefined: true, value: 0 }
+      { action: "pause", code: "Backquote", displayKey: "`", key: 192, keyCode: 192, predefined: true, value: 0 },
+      { action: "seekEnd", code: "KeyG", displayKey: "g", key: 71, keyCode: 71, predefined: true, value: 0 }
     ],
     logLevel: 3,
     siteRules: [
@@ -39,10 +40,19 @@ const videoSpeed = {
     defaultLogLevel: 4
   },
 
+  withSeekEnd(bindings) {
+    const preset = this.defaults.keyBindings.find(item => item.action === "seekEnd");
+    if (bindings.some(item => item.action === preset.action || item.code === preset.code)) return bindings;
+    return [...bindings, preset];
+  },
+
   observe(render) {
     // Reset can invalidate old site choices without keeping a list of
     // origins. This local counter is never part of a portable profile.
-    return ttweaks.observe("videospeed", render, { ...this.defaults, siteRevision: 0 });
+    return ttweaks.observe("videospeed", settings => {
+      settings.keyBindings = this.withSeekEnd(settings.keyBindings);
+      render(settings);
+    }, { ...this.defaults, siteRevision: 0 });
   },
 
   // Write only the fields being edited. A speed change in a playing tab
