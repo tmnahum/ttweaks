@@ -16,7 +16,7 @@ const ttweaks = {
       settings: {
         mode: {
           label: "Mode",
-          default: "toggle",
+          default: "both",
           choices: { toggle: "Toggle", pill: "Pill", both: "Both" }
         },
         initial: {
@@ -24,7 +24,7 @@ const ttweaks = {
           default: "collapsed",
           choices: { collapsed: "Start collapsed", expanded: "Start expanded" }
         },
-        hideBell: { label: "Also collapse the notification bell", default: false }
+        hideBell: { label: "Also collapse the notification bell", default: true }
       }
     },
     "youtube.dislikes": {

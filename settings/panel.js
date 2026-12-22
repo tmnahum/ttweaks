@@ -1,5 +1,21 @@
 const statusLine = document.querySelector('[role="status"]');
 const sites = new Map();
+const toggleAll = document.querySelector("#toggle-all");
+const ids = Object.keys(ttweaks.catalog);
+const enabledIds = new Set();
+
+toggleAll.addEventListener("click", async () => {
+  const enable = enabledIds.size !== ids.length;
+  toggleAll.disabled = true;
+  try {
+    await ttweaks.storage.local.set(Object.fromEntries(ids.map(id => [id + ".enabled", enable])));
+    statusLine.textContent = "Saved";
+  } catch {
+    statusLine.textContent = "Couldn’t save changes";
+  } finally {
+    toggleAll.disabled = false;
+  }
+});
 
 function element(parent, tag, text) {
   const node = document.createElement(tag);
@@ -58,6 +74,9 @@ function addTweak(id, tweak) {
   let current;
   function render(values) {
     current = values;
+    if (values.enabled) enabledIds.add(id);
+    else enabledIds.delete(id);
+    toggleAll.textContent = enabledIds.size === ids.length ? "Disable all" : "Enable all";
     for (const [name, control] of Object.entries(controls)) {
       control.disabled = name !== "enabled" && !values.enabled;
       if (control.type === "checkbox") control.checked = values[name];
@@ -76,9 +95,11 @@ function addTweak(id, tweak) {
       statusLine.textContent = "Couldn’t save changes";
     }
   });
-  ttweaks.observe(id, render).catch(() => {
-    statusLine.textContent = "Couldn’t load settings";
-  });
+  return ttweaks.observe(id, render);
 }
 
-for (const [id, tweak] of Object.entries(ttweaks.catalog)) addTweak(id, tweak);
+Promise.all(ids.map(id => addTweak(id, ttweaks.catalog[id]))).then(() => {
+  toggleAll.disabled = false;
+}).catch(() => {
+  statusLine.textContent = "Couldn’t load settings";
+});

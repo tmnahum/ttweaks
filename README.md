@@ -2,7 +2,8 @@
 
 A collection of small website tweaks for Chrome and Firefox. Click the toolbar
 icon or open the extension’s options page to manage tweaks by site. All tweaks
-start off. Site sections open expanded by default. Changes
+start off. Use **Enable all** or **Disable all** to change every switch while
+keeping each tweak’s settings. Site sections open expanded by default. Changes
 are saved locally in the browser profile and applied to open tabs immediately.
 Reload existing site tabs once after installing or reloading the extension.
 
@@ -11,12 +12,15 @@ Reload existing site tabs once after installing or reloading the extension.
 **YouTube · Collapse related videos** controls recommendations on watch pages.
 Choose Start collapsed (the default) or Start expanded for each new video.
 
-- **Toggle** (default) adds a button to show or hide the whole sidebar.
+- **Toggle** adds a button to show or hide the whole sidebar.
 - **Pill** adds None before YouTube’s filters to hide recommendations. Choose
   a native filter to show them. If no filters are available, choose Related.
-- **Both** applies the starting state to both controls. Starting collapsed
+- **Both** (default) applies the starting state to both controls. Starting collapsed
   closes the sidebar and selects None. Starting expanded opens the sidebar
   with recommendations visible. Reopening preserves your filter selection.
+
+The notification bell collapses with the sidebar by default. Choosing None
+hides the notification badge.
 
 **All sites · Video Speed Controller** adds a draggable speed indicator to
 HTML5 video and audio players. When enabled, the controller starts hidden.

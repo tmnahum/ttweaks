@@ -52,12 +52,17 @@ async function test() {
     await settings.locator('input[role="switch"]:disabled').first().waitFor({ state: "detached" });
     assert.equal(await settings.locator('input[role="switch"]:checked').count(), 0);
     assert.equal(await button.count(), 0);
+    assert.equal(await mode.inputValue(), "both");
+    assert(await settings.getByLabel("Also collapse the notification bell").isChecked());
     await enabled.check();
+    await page.locator("ytd-notification-topbar-button-renderer").waitFor(hidden);
+    await mode.selectOption("toggle");
     await page.bringToFront();
     const box = await button.boundingBox();
     assert(Math.abs(box.x + box.width / 2 - 208) < 1);
     const bell = page.locator("ytd-notification-topbar-button-renderer");
     const badge = page.locator(".ytSpecIconBadgeShapeBadge");
+    await settings.getByLabel("Also collapse the notification bell").uncheck();
     await badge.waitFor();
     await settings.getByLabel("Also collapse the notification bell").check();
     await bell.waitFor(hidden);
@@ -208,6 +213,13 @@ async function test() {
     await related.waitFor(hidden);
     await videos.waitFor();
     assert.equal(await none.count(), 0);
+    await page.goto("about:blank");
+    await enabled.check();
+    await settings.getByRole("button", { name: "Enable all" }).click();
+    await settings.getByRole("button", { name: "Disable all" }).waitFor();
+    assert.equal(await settings.getByRole("switch", { checked: true }).count(), 3);
+    await settings.getByRole("button", { name: "Disable all" }).click();
+    await settings.locator('input[role="switch"]:checked').first().waitFor({ state: "detached" });
     console.log("YouTube sidebar tests passed");
     await require("./dislikes.cjs")(page, settings, navigate);
   } finally {
