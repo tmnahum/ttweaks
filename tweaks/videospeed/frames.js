@@ -226,13 +226,16 @@ class VideoFrameStepper {
       context = new OffscreenCanvas(64, 36).getContext("2d", { willReadFrequently: true });
       original = pixels();
     } catch {
-      if (this.measured) await moveBy(this.measured);
-      return;
+      // Gecko can hide both pixels and decoded timestamps on a cross-origin
+      // player paused before its first frame callback. Use an estimate until
+      // playback supplies a cadence instead of silently ignoring the key.
+      return moveBy(this.measured ?? 1 / 30);
     }
     const changed = () => pixels().some((value, i) => value !== original[i]);
     if (direction > 0) {
-      // Identical pixels can also mean a static scene or protected video.
-      return this.advance(seek, Math.min(end, origin + 0.1), null, changed);
+      // A single frame in a variable-rate clip can last longer than 100 ms.
+      // Use the same bounded search as the decoded-timestamp path.
+      return this.advance(seek, end, null, changed);
     }
     const different = async distance => {
       await moveBy(distance);

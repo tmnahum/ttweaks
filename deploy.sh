@@ -28,7 +28,7 @@ verify_deployment() {
     local file
     local prefix=""
     if [[ $project == ttweaks-test ]]; then prefix=/ryd-branch; fi
-    for file in deploy/index.html ttweaks.zip ttweaks.crx; do
+    for file in deploy/index.html deploy/downloads.js ttweaks.zip ttweaks-firefox.zip ttweaks.crx; do
         curl -fsS --retry 5 --retry-all-errors --max-time 5 \
             "http://127.0.0.1:$1$prefix/${file##*/}" | cmp - "$file" || return 1
     done

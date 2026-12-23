@@ -5,26 +5,53 @@
 <title>ttweaks — Tweaks for your favorite sites</title>
 <link rel="icon" type="image/svg+xml" sizes="any" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2032%2032%22%3E%3Crect%20width=%2232%22%20height=%2232%22%20rx=%225%22%20fill=%22%23757575%22/%3E%3Cpath%20fill=%22white%22%20d=%22M8%207h16v4h-6v14h-4V11H8z%22/%3E%3C/svg%3E">
 <style>
-*{box-sizing:border-box}body{background:#f6f7f1;color:#152f29;font:16px/1.55 system-ui;margin:0}main{width:min(940px,90%);margin:auto}header,footer,section,nav{display:flex;align-items:center;justify-content:space-between;gap:16px}header,footer{padding:24px 0;border-bottom:1px solid #cfd8ce}strong{font-size:24px;letter-spacing:-1px}small,footer{font:14px monospace;color:#48645a}section{padding:70px 0;gap:5%}h1{font-size:clamp(44px,6vw,72px);letter-spacing:-.065em;line-height:1;margin:0}p{max-width:420px;color:#496159;font-size:18px;margin:24px 0}nav{justify-content:flex-start;flex-wrap:wrap}a,button{color:#06654d;font:inherit;font-weight:650;cursor:pointer}nav a:first-child,button{background:#08664f;color:white;border:0;border-radius:10px;padding:14px 20px;text-decoration:none}button{font-size:14px;padding:8px 12px}aside{background:#d5eddb;border-radius:24px;padding:46px 28px;width:42%;flex:none;background-image:radial-gradient(#abcdb9 1px,transparent 1px);background-size:14px 14px}article{background:white;border-radius:14px;padding:14px;box-shadow:0 10px 28px #163b2920}figure{margin:0 0 12px;background:linear-gradient(150deg,#233c36,#0b1919);border-radius:8px;aspect-ratio:16/9;display:grid;place-items:center;color:white;font-size:34px}article button{width:100%;background:#edf1ed;color:#223831}#related{padding-top:12px;font-size:14px}details{background:white;border:1px solid #d7dfd6;border-radius:14px;margin-bottom:12px;padding:18px 24px}summary{font-weight:650;cursor:pointer}li{margin:10px 0}code{overflow-wrap:anywhere;background:#eef4ef;padding:4px}ol{padding-left:22px}footer{margin:24px 0;border:0;flex-wrap:wrap}h2{letter-spacing:-1px}@media(max-width:740px){section{display:block;padding:40px 0 10px}aside{width:100%;margin-top:32px;padding:26px}details{padding:16px}article{max-width:340px;margin:auto}}
- .intro{padding:56px 0 40px;border-bottom:1px solid #cfd8ce}
+*{box-sizing:border-box}body{background:#f6f7f1;color:#152f29;font:16px/1.55 system-ui;margin:0}main{width:min(940px,90%);margin:auto}header,footer,section,nav{display:flex;align-items:center;justify-content:space-between;gap:16px}header,footer{padding:24px 0;border-bottom:1px solid #cfd8ce}strong{font-size:24px;letter-spacing:-1px}small,footer{font:14px monospace;color:#48645a}section{padding:70px 0;gap:5%}h1{font-size:clamp(44px,6vw,72px);letter-spacing:-.065em;line-height:1;margin:0}p{max-width:420px;color:#496159;font-size:18px;margin:24px 0}nav{justify-content:flex-start;flex-wrap:wrap}a,button{color:#06654d;font:inherit;font-weight:650;cursor:pointer}button{background:#08664f;color:white;border:0;border-radius:10px;font-size:14px;padding:8px 12px}aside{background:#d5eddb;border-radius:24px;padding:46px 28px;width:42%;flex:none;background-image:radial-gradient(#abcdb9 1px,transparent 1px);background-size:14px 14px}article{background:white;border-radius:14px;padding:14px;box-shadow:0 10px 28px #163b2920}figure{margin:0 0 12px;background:linear-gradient(150deg,#233c36,#0b1919);border-radius:8px;aspect-ratio:16/9;display:grid;place-items:center;color:white;font-size:34px}article button{width:100%;background:#edf1ed;color:#223831}#related{padding-top:12px;font-size:14px}details{background:white;border:1px solid #d7dfd6;border-radius:14px;margin-bottom:12px;padding:18px 24px}summary{font-weight:650;cursor:pointer}li{margin:10px 0}code{overflow-wrap:anywhere;background:#eef4ef;padding:4px}ol{padding-left:22px}footer{margin:24px 0;border:0;flex-wrap:wrap}h2{letter-spacing:-1px}@media(max-width:740px){section{display:block;padding:40px 0 10px}aside{width:100%;margin-top:32px;padding:26px}details{padding:16px}article{max-width:340px;margin:auto}}
+.intro{padding:56px 0 40px;border-bottom:1px solid #cfd8ce}
 .intro p{max-width:560px}
 section{padding:8px 0}
 section strong{font:600 15px system-ui;color:#08664f}
 h3{font-size:clamp(24px,3vw,32px);line-height:1.2;letter-spacing:-.04em;margin:8px 0}
 section p{margin:14px 0}
-.soon{font-size:16px;margin:16px 0 36px}
 @media(max-width:740px){.intro{padding:36px 0}h1{font-size:clamp(32px,9.5vw,56px)}}
-.intro .compat{font-size:15px;margin:18px 0 0}
+
+.downloads{gap:10px;margin:28px 0 16px}
+.downloads a{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:50px;padding:12px 18px;border:1px solid #b6cfc0;border-radius:10px;text-decoration:none;background:white}
+.downloads a span{font:600 13px monospace}
+.downloads a:hover{border-color:#08664f;background:#ecf6ef}
+.downloads .recommended{background:#08664f;border-color:#08664f;color:white}
+.downloads .recommended:hover{background:#054c3a}
+.downloads [data-build=crx]:not(.recommended){background:none;border-color:transparent;text-decoration:underline;text-underline-offset:3px}
+.intro .compat{font-size:15px;margin:0;max-width:660px}
+.compat a{white-space:nowrap}
+details[id]{scroll-margin-top:20px}
+@media(max-width:540px){.downloads a{width:100%;justify-content:space-between}.downloads [data-build=crx]:not(.recommended){min-height:36px;justify-content:center;padding:4px}}
 .speed-demo{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:6px}
-.speed-demo output{font-variant-numeric:tabular-nums}
+#speed{font-variant-numeric:tabular-nums}
+.site-demo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.site-demo button{padding-inline:6px}
+.site-demo button[aria-pressed=true]{color:white;background:#08664f}
+.site-demo figure{display:block;place-items:normal;aspect-ratio:auto;grid-column:1/-1;font-size:14px;color:#223831;background:#f7f9f7;border:1px solid #dde7df;overflow:hidden;margin:0 0 4px}
+.site-demo figcaption{padding:10px 16px;background:#dde7df;font-weight:650}
+.site-demo figure div{padding:12px 16px;border-top:1px solid #92ac9c40}
+.site-demo figure.dark{color:#f2f6f3;background:#172622;border-color:#172622}
+.site-demo figure.dark figcaption{background:#2d433c}
 </style>
+<script defer src="downloads.js"></script>
 <main>
-<header><strong>ttweaks</strong><small>EXTENSION / v1.1.2</small></header>
+<header><strong>ttweaks</strong><small>EXTENSION / v1.1.3</small></header>
 <div class="intro">
 <h1>Tweaks for<br>your favorite sites.</h1>
 <p>One browser extension, a growing collection of tweaks. Pick the ones you want and adjust each one from the toolbar.</p>
-<nav><a href="/ttweaks.crx">Install CRX ↓</a><a href="/ttweaks.zip?v=1.1.2" download>Download ZIP</a></nav>
-<p class="compat">For ungoogled-chromium and browsers based on it, such as Helium, enable the flag below before installing the CRX. Use the ZIP for Chrome, Chromium, Brave, Microsoft Edge and Vivaldi on desktop.</p></div>
+<nav class="downloads" data-downloads aria-label="Download ttweaks">
+<a data-build="chromium" href="/ttweaks.zip?v=1.1.3" download>Chrome &amp; Chromium <span>ZIP ↓</span></a>
+<a data-build="firefox" href="/ttweaks-firefox.zip?v=1.1.3" download>Firefox <span>ZIP ↓</span></a>
+<a data-build="crx" href="/ttweaks.crx">Install CRX ↓</a>
+</nav>
+<p class="compat" data-tip="">Choose a desktop browser. The Firefox ZIP installs temporarily. The CRX is for Helium and compatible browsers. <a href="#installation">Installation steps</a></p>
+<p class="compat" data-tip="firefox" hidden><b>Recommended for Firefox.</b> Load the ZIP as a temporary add-on. It stays installed until Firefox restarts. <a href="#install-firefox">Show steps</a></p>
+<p class="compat" data-tip="chromium" hidden><b>Recommended for Chromium browsers.</b> Extract the ZIP and load it in Developer mode. <a href="#install-chromium">Show steps</a><br>Using Helium or ungoogled-chromium? <a href="#install-crx">See CRX instructions</a></p>
+<p class="compat" data-tip="crx" hidden><b>Recommended for Helium and ungoogled-chromium.</b> Enable direct installation before opening the CRX. <a href="#install-crx">Show steps</a></p>
+</div>
 <h2>Available tweaks</h2>
 <section>
 <div><strong>YouTube</strong>
@@ -46,19 +73,36 @@ section p{margin:14px 0}
 <div class="speed-demo"><button data-step="-1">−0.1</button><button data-step="0">Reset</button><button data-step="1">+0.1</button></div>
 </article></aside>
 </section>
-<p class="soon">More tweaks coming soon.</p>
-<h2>Installation</h2>
-<details open><summary>Direct CRX install · ungoogled-chromium, Helium and compatible browsers</summary>
-<ol><li>Paste this address into your browser’s address bar.<br><code>chrome://flags/#extension-mime-request-handling</code> <button id="copy">Copy</button></li>
-<li>Select <b>Always prompt for install</b> and relaunch your browser. This experimental setting applies to all sites. Only approve extensions you trust.</li>
-<li>Return here, choose <a href="/ttweaks.crx">Install CRX</a> and confirm the prompt. You can reset the flag afterward.</li></ol>
-If the flag is missing or the file just downloads, use the ZIP method below.</details>
-<details><summary>ZIP install · Chrome, Chromium, Brave, Edge and Vivaldi</summary>
-<ol><li><a href="/ttweaks.zip?v=1.1.2" download>Download the ZIP</a> and extract it to a folder you’ll keep.</li>
+<section>
+<div><strong>Per website</strong>
+<h3>Dark mode</h3>
+<p>Darken light surfaces and adjust text and borders. Choose individual websites or apply it everywhere.</p>
+<h3>Hide tab counts</h3>
+<p>Remove leading counts like (12) from tab titles. Turn the tweak off to restore the latest title.</p></div>
+<aside aria-label="Try dark mode and tab counts"><article class="site-demo">
+<figure id="inbox"><figcaption><span id="count">(12) </span>Inbox</figcaption>
+<div>Weekend hiking plans</div><div>Photos from the lake</div></figure>
+<button id="dark" aria-pressed="false" aria-controls="inbox">Dark mode</button>
+<button id="hide-count" aria-pressed="false" aria-controls="count">Hide count</button>
+</article></aside>
+</section>
+<h2 id="installation">Installation</h2>
+<details id="install-firefox"><summary>Firefox · temporary add-on</summary>
+<ol><li><a href="/ttweaks-firefox.zip?v=1.1.3" download>Download the Firefox ZIP</a> and keep it zipped.</li>
+<li>In desktop Firefox 140 or later, open <code>about:debugging#/runtime/this-firefox</code> <button class="copy">Copy</button></li>
+<li>Choose <b>Load Temporary Add-on…</b> and select <b>ttweaks-firefox.zip</b>. Reload your open tabs.</li></ol>
+This build is unsigned. Load it again after restarting Firefox. If you enable Return YouTube Dislike, Firefox asks whether to allow sharing video IDs.</details>
+<details id="install-chromium"><summary>Chrome, Chromium, Brave, Edge and Vivaldi · ZIP</summary>
+<ol><li><a href="/ttweaks.zip?v=1.1.3" download>Download the Chromium ZIP</a> and extract it to a folder you’ll keep.</li>
 <li>Open your browser’s Extensions page and enable <b>Developer mode</b>.</li>
 <li>Choose <b>Load unpacked</b> and select the folder containing manifest.json.</li></ol></details>
-<details><summary>Site access and local videos</summary>
-The controller needs site access to find web players and embedded videos. Enable file access separately in your extension manager for local videos. Reload open tabs after installation. Settings are stored in your browser.</details>
+<details id="install-crx"><summary>Direct CRX install · ungoogled-chromium, Helium and compatible browsers</summary>
+<ol><li>Paste this address into your browser’s address bar.<br><code>chrome://flags/#extension-mime-request-handling</code> <button class="copy">Copy</button></li>
+<li>Select <b>Always prompt for install</b> and relaunch your browser. This experimental setting applies to all sites. Only approve extensions you trust.</li>
+<li>Return here, choose <a href="/ttweaks.crx">Install CRX</a> and confirm the prompt. You can reset the flag afterward.</li></ol>
+If the flag is missing or the file just downloads, use the <a href="#install-chromium">Chromium ZIP</a>.</details>
+<details><summary>Site access, local videos and private windows</summary>
+Allow site access so ttweaks can find players and embedded videos. To control local videos in Firefox 153 or later, open <code>about:addons</code>, select ttweaks and enable <b>Access local files on your computer</b> under <b>Permissions and data</b>. Chromium browsers have a similar file access switch. Allow private browsing separately if you want to use the extension in private windows.</details>
 <footer>Reload open tabs after installation.<span>Updates are manual.</span></footer>
 </main>
 <script>
@@ -76,7 +120,15 @@ toggle.onclick=()=>{
  toggle.setAttribute('aria-expanded',String(!related.hidden));
  toggle.textContent=related.hidden?'Show related videos ⌄':'Hide related videos ⌃';
 };
-document.querySelector('#copy').onclick=async function(){
+document.querySelector('#dark').onclick=function(){
+ this.setAttribute('aria-pressed',document.querySelector('#inbox').classList.toggle('dark'));
+};
+document.querySelector('#hide-count').onclick=function(){
+ const count=document.querySelector('#count');
+ count.hidden=!count.hidden;
+ this.setAttribute('aria-pressed',count.hidden);
+};
+for(const button of document.querySelectorAll('.copy')) button.onclick=async function(){
  try{await navigator.clipboard.writeText(this.previousElementSibling.textContent);this.textContent='Copied'}
  catch{this.textContent='Select and copy manually'}
 };

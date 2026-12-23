@@ -9,7 +9,7 @@ if (window === window.top) {
 function finishStartup() {
   globalThis.ttweaksDarkReady = true;
   if (globalThis.ttweaksCover) {
-    document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== globalThis.ttweaksCover);
+    globalThis.ttweaksCover.detach(document);
     delete globalThis.ttweaksCover;
   }
 }
@@ -20,8 +20,7 @@ function startDarkMode() {
   const skip = "head, script, style, template, noscript, img, picture, video, audio, canvas, " +
     "iframe, embed, object, svg, math, [role=img], [role=graphics-document], input[type=image]";
   const scheme = matchMedia("(prefers-color-scheme: dark)");
-  const sheet = new CSSStyleSheet();
-  sheet.media.mediaText = "screen and (forced-colors: none)";
+  const sheet = new TweakStyleSheet("screen and (forced-colors: none)");
   const roots = new WeakSet();
   const listeners = new AbortController();
   let ruleLimit = 512;
@@ -136,7 +135,7 @@ function startDarkMode() {
     if (!rules.has(declarations)) {
       const id = String(rules.size);
       // Match class:hover specificity even inside a shadow tree.
-      sheet.insertRule(`[${marker}][${marker}="${id}"]{${declarations}}`, rules.size);
+      sheet.insertRule(`[${marker}][${marker}="${id}"]{${declarations}}`);
       rules.set(declarations, id);
     }
     node.setAttribute(marker, rules.get(declarations));
@@ -294,7 +293,7 @@ function startDarkMode() {
   function watch(root) {
     if (roots.has(root)) return;
     roots.add(root);
-    root.adoptedStyleSheets.push(sheet);
+    sheet.attach(root);
     observer.observe(root, {
       subtree: true, childList: true, characterData: true,
       attributeFilter: ["class", "style", "dark", "data-theme", "data-color-mode"]
@@ -309,7 +308,7 @@ function startDarkMode() {
   }
 
   function restore(root) {
-    root.adoptedStyleSheets = root.adoptedStyleSheets.filter(other => other !== sheet);
+    sheet.detach(root);
     for (const node of root.querySelectorAll("*")) {
       node.removeAttribute(marker);
       if (node.shadowRoot && roots.has(node.shadowRoot)) restore(node.shadowRoot);

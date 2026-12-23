@@ -8,6 +8,24 @@ Both buttons preserve your website choices. Changes
 are saved locally in the browser profile and applied to open tabs immediately.
 Reload existing site tabs once after installing or reloading the extension.
 
+## Install
+
+- **Firefox desktop 140 or later** — download [ttweaks-firefox.zip](ttweaks-firefox.zip)
+  and leave it zipped. Open `about:debugging#/runtime/this-firefox`, click
+  **Load Temporary Add-on…** and select the ZIP. This unsigned build lasts until
+  Firefox restarts. For permanent installation, Firefox requires a
+  [Mozilla-signed add-on](https://extensionworkshop.com/documentation/publish/self-distribution/).
+- **Chrome and Chromium browsers** — extract [ttweaks.zip](ttweaks.zip) to a
+  folder you’ll keep. Enable Developer mode on the Extensions page, choose
+  **Load unpacked** and select that folder. Browsers that support direct CRX
+  installation can also use [ttweaks.crx](ttweaks.crx).
+
+Allow access to the sites you want to tweak. To use private windows, grant
+private browsing access in your browser’s extension manager. For local videos
+in Firefox 153 or later, open `about:addons`, choose ttweaks, then enable
+**Access local files on your computer** under **Permissions and data**.
+Chromium browsers have a separate file access switch as well.
+
 ## Included tweaks
 
 ### Per website
@@ -57,7 +75,8 @@ HTML5 video and audio players. When enabled, the controller starts hidden.
 Press **W** to show or hide it. Hover for seek and speed buttons or double-click
 to reset. On supported browsers, click the first button to toggle
 Picture-in-Picture. Entering it clears the video’s opt-out flag. Browser and
-page permissions still apply.
+page permissions still apply. If your Firefox version lacks the web API for
+this button, use Firefox’s built-in Picture-in-Picture control on the video.
 Turning the tweak off removes the controls and shortcuts from open tabs.
 
 Press **G** or click **▶▶** beside Picture-in-Picture to catch up on a
@@ -126,8 +145,10 @@ actions on import. Other rewind and advance actions keep their seconds.
 Forward steps seek only ahead, using decoded frame times or timing measured
 during playback. If the browser hides frame timing, the controller may need
 several small seeks to find the next frame. It can compare frames locally
-and never saves or sends frame images. Exact steps can be limited by abrupt
-frame rate changes, identical frames, protected media, or unseekable streams.
+and never saves or sends frame images. If Firefox blocks access to both
+pixels and timing on a cross-origin video, steps use a 30 fps estimate until
+playback supplies a frame rate. Exact steps can be limited by abrupt frame
+rate changes, identical frames, protected media, or unseekable streams.
 
 The controller runs on HTTP and HTTPS pages and in embedded players. Allow
 access to sites in the extension manager and grant file access separately
@@ -144,15 +165,24 @@ the totals. It sends no cookies, page referrer or votes to that service.
 YouTube still handles votes. If a lookup fails, the original controls stay
 in place.
 
-## Install for development
+Firefox asks for optional browsing activity permission when you turn on
+dislikes or use **Enable all**. Declining keeps dislike counts off and lets
+the other tweaks run. Revoking that permission in Firefox also turns off
+the lookup.
 
-- Chrome or Chromium — enable Developer mode at `chrome://extensions`, choose
-  **Load unpacked**, and select this directory.
-- Firefox — open `about:debugging#/runtime/this-firefox`, choose **Load Temporary
-  Add-on**, and select `manifest.json`. Temporary installations last until restart.
+## Build and develop
 
-Run `./package.sh` to create `ttweaks.zip`. Firefox requires signing for regular
-permanent installation.
+Run `./package.sh` with the `zip` command installed. It builds both ZIPs and
+an independent, unpacked Firefox extension in `build/firefox/`. For Firefox
+development, select `build/firefox/manifest.json` in **Load Temporary Add-on…**.
+For Chromium, load the repository root unpacked.
+
+The root manifest uses a Chromium service worker. The Firefox manifest and
+Firefox-specific background code live in `firefox/`. Each package contains
+its own copy of `shared/`, `settings/` and `tweaks/`. Edit these sources and
+rerun `./package.sh` before reloading Firefox. The build replaces
+`build/firefox/` each time. Run `web-ext lint --warnings-as-errors --source-dir
+build/firefox` to validate the Firefox package before signing.
 
 ## Controller source and tests
 
@@ -161,7 +191,7 @@ The player engine and site handlers come from Ilya Grigorik’s
 under the [MIT License](tweaks/videospeed/vendor/LICENSE). The unminified
 modules are checked in. Run `./tools/vendor-videospeed.sh` to reproduce them
 from the pinned source archive with curl, Node.js and npm. No network access
-or build step is required to run the extension.
+or build step is required to install either downloaded ZIP.
 
 Run `node tests/live.cjs` to replay delivery timing and jitter without a browser.
 With `playwright-core` available to Node.js and `CHROME_PATH` set to a
@@ -171,6 +201,16 @@ FFmpeg with libvpx to create temporary fixed-rate and variable-rate videos. Set 
 is outside your PATH. The tests use local fixtures and temporary profiles.
 The controller test enables incognito access only in its temporary profile
 to check isolation and cleanup across private windows.
+
+After packaging, run `node tests/firefox.cjs` with Node.js 22 or newer,
+FFmpeg, Firefox and geckodriver available. Set `FIREFOX_PATH` and
+`GECKODRIVER` to select specific binaries. The suite installs the Firefox ZIP
+in a disposable profile and exercises native permissions, playback and private
+windows. It uses local fixtures for YouTube, Netflix and the dislike API.
+
+Run `node tests/downloads.cjs` with Python 3, `unzip`, `playwright-core` and
+its Firefox and Chromium browser binaries to check both download pages,
+browser recommendations and archive contents. It also accepts `CHROME_PATH`.
 
 ## Add a tweak
 
@@ -198,7 +238,7 @@ to check isolation and cleanup across private windows.
    Disconnect observers, cancel pending work and remove any UI or listeners.
    Scope CSS to tweak-owned classes because stylesheets stay loaded.
 3. Add the script and optional CSS to the site's content script entry in
-   `manifest.json`. Use only the required URL patterns. The shared catalog
-   and runtime already load at document start.
+   both `manifest.json` and `firefox/manifest.json`. Use only the required URL
+   patterns. The shared catalog and runtime already load at document start.
 4. Reload the extension and target tabs. Check toggling, navigation, settings
    persistence and restoration of the original page.

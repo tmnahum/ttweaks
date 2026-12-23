@@ -11,17 +11,19 @@ if any(out.iterdir()):
 
 source = subprocess.check_output(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"])
 for name in source.decode().split("\0"):
-    if not name or name in {"ttweaks.zip", "ttweaks.crx"}:
+    if not name or name in {"ttweaks.zip", "ttweaks-firefox.zip", "ttweaks.crx"}:
         continue
     destination = out / name
     destination.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(name, destination)
 
-manifest = json.loads((out / "manifest.json").read_text())
-manifest["name"] = "ttweaks Dislike Test"
-manifest["action"]["default_title"] = "ttweaks Dislike Test settings"
-manifest["browser_specific_settings"]["gecko"]["id"] = "ttweaks-dislike-test@local"
-(out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+for path in (out / "manifest.json", out / "firefox/manifest.json"):
+    manifest = json.loads(path.read_text())
+    manifest["name"] = "ttweaks Dislike Test"
+    manifest["action"]["default_title"] = "ttweaks Dislike Test settings"
+    if "browser_specific_settings" in manifest:
+        manifest["browser_specific_settings"]["gecko"]["id"] = "ttweaks-dislike-test@local"
+    path.write_text(json.dumps(manifest, indent=2) + "\n")
 
 # The regular extension may already be controlling the same YouTube sidebar.
 with (out / "shared/catalog.js").open("a") as catalog:

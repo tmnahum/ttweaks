@@ -1,7 +1,7 @@
 // Run from the extension root with playwright-core, CHROME_PATH and FFmpeg.
 // All players, including those at YouTube URLs, are offline test fixtures.
 const assert = require("node:assert/strict");
-const { execFileSync } = require("node:child_process");
+const { clip, player, startStream } = require("./media.cjs");
 const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
@@ -12,47 +12,6 @@ const root = process.cwd();
 const id = require("node:crypto").createHash("sha256").update(root).digest("hex")
   .slice(0, 32).replace(/./g, digit => String.fromCharCode(97 + parseInt(digit, 16)));
 const settingsURL = "chrome-extension://" + id + "/settings/";
-
-function clip(folder, name) {
-  const path = join(folder, name + ".webm");
-  const filter = {
-    variable: "select='eq(mod(n,24),0)+eq(mod(n,24),2)+eq(mod(n,24),16)+eq(mod(n,24),17)+eq(mod(n,24),19)'",
-    burst: "select='eq(n,0)+gte(n,78)'"
-  }[name];
-  const rate = filter ? 120 : name === "film" ? "24000/1001" : name;
-  execFileSync(process.env.FFMPEG || "ffmpeg", [
-    "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=160x96:rate=" + rate,
-    ...(filter ? ["-filter:v", filter, "-fps_mode", "vfr"] : []),
-    "-t", name === "30" ? "13" : "2", "-c:v", "libvpx", "-threads", "2", "-speed", "6", "-g", "8", path
-  ]);
-  return readFileSync(path);
-}
-
-function player(url) {
-  const name = url.searchParams.get("clip") || "30";
-  const src = (url.searchParams.get("cdn") ? "https://cdn.test" : "") + "/" + name + ".webm";
-  return `<!doctype html>
-    <style>body{margin:0} .player{position:relative}</style>
-    <div class="player html5-video-player"><div class="html5-video-container">
-      <video muted controls preload="auto" width="480" src="${src}">
-    </video></div></div>
-    <input><div id="editor"></div>
-    <script>
-      const video = document.querySelector("video");
-      const editor = document.querySelector("#editor").attachShadow({mode: "open"});
-      editor.innerHTML = "<textarea></textarea>";
-      window.moves = 0;
-      video.addEventListener("seeking", () => { window.moves++; window.movedAt = performance.now() });
-      window.presentations = [];
-      function frame(_, metadata) {
-        window.pts = metadata.mediaTime;
-        const ms = Math.round(window.pts * 1000);
-        if (window.presentations.at(-1) !== ms) window.presentations.push(ms);
-        video.requestVideoFrameCallback(frame);
-      }
-      video.requestVideoFrameCallback(frame);
-    </script>`;
-}
 
 async function test(browser, folder) {
   const clips = new Map();
@@ -427,42 +386,8 @@ async function test(browser, folder) {
   assert.deepEqual(await extensionData(), beforeBlocked);
   console.log("Per-site storage, independent scopes, visibility shortcut, brief feedback and reset passed");
 
-  // Feed the browser timed MSE deliveries. Twitch and Kick
-  // advertise an enormous seekable range. YouTube reports a finite duration.
-  const stream = async ({ finite = false, initial = 2, chunk = 0.5 } = {}) => {
-    await media.evaluate(async (video, { finite, initial, chunk }) => {
-      const clip = await (await fetch("/30.webm")).arrayBuffer();
-      const source = new MediaSource();
-      window.liveSource = source;
-      window.refills = [];
-      window.hold = false;
-      source.onsourceopen = () => {
-        URL.revokeObjectURL(video.src);
-        const buffer = source.addSourceBuffer('video/webm; codecs="vp8"');
-        let end = 0;
-        function append(seconds) {
-          buffer.timestampOffset = end;
-          end += seconds;
-          buffer.appendWindowEnd = end;
-          buffer.appendBuffer(clip);
-        }
-        buffer.addEventListener("updateend", () => {
-          source.duration = finite ? 3600 : Infinity;
-          if (!finite) source.setLiveSeekableRange(0, 2 ** 30);
-          window.refill = () => {
-            window.refills.push(video.buffered.end(0) - video.currentTime);
-            append(chunk);
-          };
-          const timer = setInterval(() => {
-            if (source.readyState !== "open") return clearInterval(timer);
-            if (video.paused || window.hold || buffer.updating) return;
-            window.refill();
-          }, chunk * 1000);
-        }, { once: true });
-        append(initial);
-      };
-      video.src = URL.createObjectURL(source);
-    }, { finite, initial, chunk });
+  const stream = async ({ finite = false, ...options } = {}) => {
+    await page.evaluate(startStream, { finite, ...options });
     await page.waitForFunction(finite => video.readyState >= 3 && video.seekable.length &&
       video.seekable.end(0) === (finite ? 3600 : 2 ** 30), finite);
   };

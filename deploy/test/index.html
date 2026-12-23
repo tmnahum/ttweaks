@@ -3,15 +3,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Return YouTube Dislike · ttweaks test build</title>
+<link rel="icon" type="image/svg+xml" sizes="any" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2032%2032%22%3E%3Crect%20width=%2232%22%20height=%2232%22%20rx=%225%22%20fill=%22%23757575%22/%3E%3Cpath%20fill=%22white%22%20d=%22M8%207h16v4h-6v14h-4V11H8z%22/%3E%3C/svg%3E">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f6f7f1;color:#16382e;font:16px/1.55 system-ui}main{width:min(760px,90%);margin:auto}header,nav,.row,label{display:flex;align-items:center;justify-content:space-between;gap:12px}header{padding:22px 0;border-bottom:1px solid #ccd8ce;font-size:24px;letter-spacing:-1px}small{font:13px monospace;letter-spacing:0;color:#47675a}h1{font-size:clamp(36px,6vw,56px);letter-spacing:-.06em;line-height:1.06;margin:42px 0 16px}p,li{color:#486158}nav{justify-content:flex-start;flex-wrap:wrap;margin:24px 0}a{color:#06634d;font-weight:650}nav a{padding:12px 20px;border-radius:10px;background:#dfebe3;text-decoration:none}nav a:first-child{background:#08664f;color:white}section{padding:22px;background:white;border:1px solid #d7dfd6;border-radius:18px}label{cursor:pointer;font-weight:650;padding-bottom:15px;border-bottom:1px solid #e7ece8}input{appearance:none;margin:0;width:44px;background:#80908a;padding:4px;border-radius:20px;cursor:pointer}input:before{content:"";display:block;background:white;border-radius:50%;height:18px;width:18px}input:checked{background:#08664f}input:checked:before{transform:translateX(18px)}.row{flex-wrap:wrap;margin:20px 0 8px}segmented-like-dislike-button-view-model{display:inline-flex}button{font:600 15px system-ui;color:#172921;cursor:pointer;border:0;background:#eef2ef;height:40px;padding:0 16px;border-radius:22px 0 0 22px}dislike-button-view-model button{border-radius:0 22px 22px 0;border-left:1px solid #c8d1ca}button[aria-pressed=true]{background:#ceeadd;color:#006b50}svg{width:18px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}h2{letter-spacing:-.04em;margin:32px 0 10px}ol{padding-left:22px}li{margin:10px 0}footer{font-size:14px;margin:28px 0;padding:20px 0;border-top:1px solid #ccd8ce}
+*{box-sizing:border-box}body{margin:0;background:#f6f7f1;color:#16382e;font:16px/1.55 system-ui}main{width:min(760px,90%);margin:auto}header,nav,.row,label{display:flex;align-items:center;justify-content:space-between;gap:12px}header{padding:22px 0;border-bottom:1px solid #ccd8ce;font-size:24px;letter-spacing:-1px}small{font:13px monospace;letter-spacing:0;color:#47675a}h1{font-size:clamp(36px,6vw,56px);letter-spacing:-.06em;line-height:1.06;margin:42px 0 16px}p,li{color:#486158}nav{justify-content:flex-start;flex-wrap:wrap;margin:24px 0}a{color:#06634d;font-weight:650}nav a{padding:12px 20px;border-radius:10px;background:#dfebe3;text-decoration:none}nav a.recommended{background:#08664f;color:white}section{padding:22px;background:white;border:1px solid #d7dfd6;border-radius:18px}label{cursor:pointer;font-weight:650;padding-bottom:15px;border-bottom:1px solid #e7ece8}input{appearance:none;margin:0;width:44px;background:#80908a;padding:4px;border-radius:20px;cursor:pointer}input:before{content:"";display:block;background:white;border-radius:50%;height:18px;width:18px}input:checked{background:#08664f}input:checked:before{transform:translateX(18px)}.row{flex-wrap:wrap;margin:20px 0 8px}segmented-like-dislike-button-view-model{display:inline-flex}button{font:600 15px system-ui;color:#172921;cursor:pointer;border:0;background:#eef2ef;height:40px;padding:0 16px;border-radius:22px 0 0 22px}dislike-button-view-model button{border-radius:0 22px 22px 0;border-left:1px solid #c8d1ca}button[aria-pressed=true]{background:#ceeadd;color:#006b50}svg{width:18px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}h2{letter-spacing:-.04em;margin:32px 0 10px}ol{padding-left:22px}li{margin:10px 0}footer{font-size:14px;margin:28px 0;padding:20px 0;border-top:1px solid #ccd8ce}
+code{overflow-wrap:anywhere}
 /* dislikes.css */
 </style>
+<script defer src="downloads.js"></script>
 <main>
 <header><b>ttweaks</b><small>TEST BUILD / v{{version}}</small></header>
 <h1>Return YouTube Dislike</h1>
 <p>See estimated dislike counts on videos and Shorts. This test build installs alongside your regular copy of ttweaks.</p>
-<nav><a href="/ryd-branch/ttweaks.crx">Install test CRX ↓</a><a href="/ryd-branch/ttweaks.zip" download>Download test ZIP ↓</a></nav>
+<nav data-downloads aria-label="Download the test build">
+<a data-build="chromium" href="/ryd-branch/ttweaks.zip" download>Chromium ZIP ↓</a>
+<a data-build="firefox" href="/ryd-branch/ttweaks-firefox.zip" download>Firefox ZIP ↓</a>
+<a data-build="crx" href="/ryd-branch/ttweaks.crx">Install test CRX ↓</a>
+</nav>
 <section>
 <label>Preview dislike counts <input type="checkbox" role="switch" checked></label>
 <div class="row"><small>Sample votes · try the buttons</small>
@@ -22,8 +29,8 @@
 </section>
 <h2>Test on YouTube</h2>
 <ol>
-<li>Use the CRX in Helium or compatible browsers. For Chrome or Edge, extract the ZIP, enable Developer mode in Extensions, then select <b>Load unpacked</b> and choose the extracted folder.</li>
-<li>Open <b>ttweaks Dislike Test</b> in your toolbar and turn on <b>Return YouTube Dislike</b>. Refresh any open YouTube tabs.</li>
+<li>In Firefox 140 or later, open <code>about:debugging#/runtime/this-firefox</code> and choose <b>Load Temporary Add-on…</b> to load the Firefox ZIP until restart. Use the CRX in Helium or compatible browsers. For Chrome or Edge, extract the ZIP, enable Developer mode in Extensions, then select <b>Load unpacked</b> and choose the extracted folder.</li>
+<li>Open <b>ttweaks Dislike Test</b> in your toolbar and turn on <b>Return YouTube Dislike</b>. Allow video ID sharing if Firefox prompts you. Refresh any open YouTube tabs.</li>
 <li>Try <a href="https://www.youtube.com/watch?v=jNQXAC9IVRw" target="_blank" rel="noreferrer">a video ↗</a> or <a href="https://www.youtube.com/shorts/" target="_blank" rel="noreferrer">Shorts ↗</a>. Flip the extension switch off to restore the original controls.</li>
 </ol>
 <footer>The preview uses local sample data. When enabled on YouTube, the extension sends video IDs to <a href="https://returnyoutubedislike.com/">Return YouTube Dislike</a> for estimates. Your votes stay on YouTube.</footer>

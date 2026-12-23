@@ -293,7 +293,7 @@
   }
 
   function start({ initialSpeed, ...settings }, previousPlayers) {
-    const styles = new CSSStyleSheet();
+    const styles = new TweakStyleSheet();
     const roots = new WeakMap();
     const updateStyles = () => styles.replaceSync(forSite(VSC.controllerCSS + "\n" + settings.customCSS));
     const config = {
@@ -301,15 +301,15 @@
       addStyles(root) {
         const count = roots.get(root) ?? 0;
         if (!count) {
-          if (!styles.cssRules.length) updateStyles();
-          root.adoptedStyleSheets = [...root.adoptedStyleSheets, styles];
+          if (!styles.length) updateStyles();
+          styles.attach(root);
         }
         roots.set(root, count + 1);
       },
       removeStyles(root) {
         const count = roots.get(root) - 1;
         roots.set(root, count);
-        if (!count) root.adoptedStyleSheets = root.adoptedStyleSheets.filter(sheet => sheet !== styles);
+        if (!count) styles.detach(root);
       },
       getKeyBinding(action) {
         return settings.keyBindings.find(item => item.action === action)?.value ?? false;

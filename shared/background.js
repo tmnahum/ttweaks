@@ -1,4 +1,4 @@
-// Firefox loads both background scripts from the manifest.
+// Firefox loads the background scripts in manifest order.
 if (typeof importScripts === "function") importScripts("../tweaks/videospeed/private.js");
 
 // Route embedded documents to the top frame without requesting tab URLs.
@@ -29,7 +29,7 @@ async function updateCover() {
   }
   const entry = {
     id: coverId, matches, excludeMatches: everywhere && scope === "site" ? sites : [],
-    runAt: "document_start", js: ["tweaks/website/cover.js"]
+    runAt: "document_start", js: ["shared/styles.js", "tweaks/website/cover.js"]
   };
   if (installed) await scripting.updateContentScripts([entry]);
   else await scripting.registerContentScripts([entry]);

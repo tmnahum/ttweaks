@@ -6,5 +6,6 @@
  root * /srv
  header Cache-Control "no-cache"
  header /ttweaks.crx Content-Type application/x-chrome-extension
+ header /ttweaks-firefox.zip Content-Disposition "attachment; filename=ttweaks-firefox.zip"
  file_server
 }

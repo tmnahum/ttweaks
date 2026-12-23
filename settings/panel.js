@@ -4,7 +4,24 @@ const website = document.querySelector("#website");
 const toggleAll = document.querySelector("#toggle-all");
 const ids = Object.keys(ttweaks.catalog);
 const enabledIds = new Set();
-const allEnabled = () => enabledIds.size === ids.length;
+const { dislikePermission } = ttweaks;
+let hasConsent = !dislikePermission;
+
+// After a declined lookup, the user can still turn everything else off
+// in one click, including when they reopen the toolbar panel.
+const allEnabled = () => ids.every(id => enabledIds.has(id) || (id === "youtube.dislikes" && !hasConsent));
+const updateToggleAll = () => { toggleAll.textContent = allEnabled() ? "Disable all" : "Enable all"; };
+
+async function syncConsent() {
+  hasConsent = await browser.permissions.contains(dislikePermission);
+  updateToggleAll();
+}
+
+// Request Firefox's optional data permission directly from the user's click.
+// Chromium has no equivalent prompt. Both builds keep lookups off by default.
+function allowDislikes() {
+  return !dislikePermission || browser.permissions.request(dislikePermission);
+}
 
 async function currentWebsite() {
   const { tabs } = globalThis.browser ?? chrome;
@@ -22,13 +39,15 @@ toggleAll.addEventListener("click", async () => {
   const enable = !allEnabled();
   toggleAll.disabled = true;
   try {
+    const allowLookup = enable && await allowDislikes();
     const changes = {};
     for (const id of ids) {
       if (ttweaks.catalog[id].perSite) changes[id + ".scope"] = enable ? "site" : "off";
+      else if (id === "youtube.dislikes") changes[id + ".enabled"] = allowLookup;
       else changes[id + ".enabled"] = enable;
     }
     await ttweaks.storage.local.set(changes);
-    statusLine.textContent = "Saved";
+    statusLine.textContent = enable && !allowLookup ? "Dislikes off" : "Saved";
   } catch {
     statusLine.textContent = "Couldn’t save changes";
   } finally {
@@ -66,6 +85,11 @@ function addTweak(id, tweak, hostname) {
   let current;
   async function save(name, value) {
     try {
+      if (id === "youtube.dislikes" && name === "enabled" && value && !await allowDislikes()) {
+        render(current);
+        statusLine.textContent = "Dislikes off";
+        return;
+      }
       await ttweaks.storage.local.set({ [id + "." + name]: value });
       statusLine.textContent = "Saved";
     } catch {
@@ -150,7 +174,7 @@ function addTweak(id, tweak, hostname) {
     current = values;
     if (tweak.perSite ? values.scope !== "off" : values.enabled) enabledIds.add(id);
     else enabledIds.delete(id);
-    toggleAll.textContent = allEnabled() ? "Disable all" : "Enable all";
+    updateToggleAll();
     for (const [name, control] of Object.entries(controls)) {
       control.disabled = name !== "enabled" && !values.enabled;
       if (control.type === "checkbox") control.checked = values[name];
@@ -167,6 +191,11 @@ function addTweak(id, tweak, hostname) {
 }
 
 currentWebsite().then(async hostname => {
+  if (dislikePermission) {
+    browser.permissions.onAdded.addListener(syncConsent);
+    browser.permissions.onRemoved.addListener(syncConsent);
+    await syncConsent();
+  }
   website.querySelector("p").textContent = hostname ||
     "Open ttweaks from the toolbar on a website to change these switches.";
   await Promise.all(ids.map(id => addTweak(id, ttweaks.catalog[id], hostname)));

@@ -1,5 +1,11 @@
 const ttweaks = {
   storage: globalThis.browser?.storage ?? chrome.storage,
+
+  get dislikePermission() {
+    return globalThis.browser?.runtime?.getManifest().browser_specific_settings?.gecko
+      ? { data_collection: ["browsingActivity"] } : null;
+  },
+
   catalog: {
     "website.dark": {
       site: "All sites",

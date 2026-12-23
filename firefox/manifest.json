@@ -1,0 +1,89 @@
+{
+  "manifest_version": 3,
+  "name": "ttweaks",
+  "version": "1.1.3",
+  "description": "Small, configurable tweaks for your favorite websites.",
+  "icons": {
+    "16": "settings/icons/t-16.png",
+    "32": "settings/icons/t-32.png",
+    "48": "settings/icons/t-48.png",
+    "128": "settings/icons/t-128.png"
+  },
+  "permissions": ["storage", "scripting"],
+  "host_permissions": ["http://*/*", "https://*/*", "file:///*"],
+  "background": {
+    "scripts": ["tweaks/videospeed/private.js", "shared/background.js", "dislike-permission.js"]
+  },
+  "action": {
+    "default_title": "ttweaks settings",
+    "default_popup": "settings/index.html"
+  },
+  "options_ui": {
+    "page": "settings/index.html",
+    "open_in_tab": true
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*", "file:///*"],
+      "all_frames": true,
+      "match_about_blank": true,
+      "js": ["shared/catalog.js", "shared/runtime.js", "shared/styles.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["tweaks/website/website.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "all_frames": true,
+      "match_about_blank": true,
+      "js": ["tweaks/website/dark.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://www.youtube.com/*", "https://youtube.com/*"],
+      "css": ["tweaks/youtube/related.css", "tweaks/youtube/dislikes.css"],
+      "js": [
+        "tweaks/youtube/related.js", "tweaks/youtube/dislikes.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["http://*/*", "https://*/*", "file:///*"],
+      "all_frames": true,
+      "match_about_blank": true,
+      "js": [
+        "tweaks/videospeed/profile.js",
+        "tweaks/videospeed/vendor/common.js",
+        "tweaks/videospeed/vendor/engine.js",
+        "tweaks/videospeed/frames.js",
+        "tweaks/videospeed/live.js",
+        "tweaks/videospeed/memory.js",
+        "tweaks/videospeed/controller.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.netflix.com/*"],
+      "js": ["tweaks/videospeed/netflix.js"],
+      "world": "MAIN",
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "ttweaks@local",
+      "data_collection_permissions": {
+        "required": ["none"],
+        "optional": ["browsingActivity"]
+      },
+      "strict_min_version": "140.0"
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
+    }
+  }
+}
