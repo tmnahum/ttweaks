@@ -79,6 +79,11 @@
       "run_at": "document_idle"
     },
     {
+      "matches": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+      "js": ["tweaks/keymint/content.js"],
+      "run_at": "document_idle"
+    },
+    {
       "matches": ["https://www.netflix.com/*"],
       "js": ["tweaks/videospeed/netflix.js"],
       "world": "MAIN",

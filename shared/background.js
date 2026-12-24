@@ -1,5 +1,6 @@
 // Firefox loads the background scripts in manifest order.
-if (typeof importScripts === "function") importScripts("../tweaks/videospeed/private.js");
+if (typeof importScripts === "function") importScripts("../tweaks/videospeed/private.js",
+  "../tweaks/keymint/core.js", "../tweaks/keymint/background.js");
 
 const browsingAllowed = () => !runtime.getManifest().browser_specific_settings?.gecko ||
   browser.permissions.contains({ data_collection: ["browsingActivity"] });

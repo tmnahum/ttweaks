@@ -52,6 +52,34 @@ The extension stores your selected hostnames locally.
   as the site updates it. Counts elsewhere in the title stay visible. Turning
   it off restores the latest title supplied by the site.
 
+### 2FA codes
+
+Turn on **2FA codes** under **All sites** and select **Open vault**. Create a
+Keymint vault password, then use **Add** to enter a Base32 setup key or an
+`otpauth://totp/` link and the exact website where you sign in. The standalone
+Keymint extension has separate storage. Keep your original setup keys and
+recovery codes until you’ve verified each account. There’s no password reset.
+
+Use **Import** in the unlocked vault to review a Proton Authenticator
+plain-text JSON export, a list of `otpauth://totp/` links (one per line), or
+a JSON array of accounts with `name`, Base32 `secret` and optional `website`,
+`algorithm`, `digits` and `period`. Encrypted backups and HOTP are unsupported.
+Check the login websites before confirming. Imported accounts automatically
+fill on the approved origins. For a blank website, use **Set website** later.
+Duplicate secrets are skipped. Delete the plain-text file after verification.
+
+Choose **Fill box** to pick an account when you focus a verification field,
+or **Automatic** to fill empty fields when only one account matches. You can
+also copy a code or use **Fill** in the toolbar vault. Filling works in the
+top-level page and matches the HTTPS hostname and port exactly. Localhost and
+127.0.0.1 also allow HTTP for testing. The site can read a filled code.
+
+Account details are encrypted locally. The list of associated origins is
+stored separately in plain text to activate filling on those sites. The
+vault locks after 15 minutes by default. Change the duration before unlocking,
+or lock it immediately with **Lock**. Turning the tweak off or restarting the
+browser also locks it without deleting accounts.
+
 ### Buttons in This website
 
 Under **All sites**, turn on either tool to add its buttons to the top of

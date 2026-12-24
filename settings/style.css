@@ -40,7 +40,7 @@ input[role=switch]::before { content: ""; display: block; width: 16px; height: 1
 input[role=switch]:checked { background: var(--accent); }
 input[role=switch]:checked::before { transform: translateX(16px); }
 :disabled { opacity: .55; }
-a { display: inline-block; margin-top: 6px; color: var(--accent); font-size: 13px; font-weight: 600; text-underline-offset: 3px; }
+a:not([hidden]) { display: inline-block; margin-top: 6px; color: var(--accent); font-size: 13px; font-weight: 600; text-underline-offset: 3px; }
 a[target=_blank]::after { content: " ↗"; }
 details > p { margin: 0 0 6px; overflow-wrap: anywhere; }
 #website label[hidden] { display: none; }

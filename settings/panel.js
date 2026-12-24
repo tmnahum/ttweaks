@@ -1,6 +1,8 @@
 const statusLine = document.querySelector('[role="status"]');
 const sites = new Map();
 const website = document.querySelector("#website");
+const vault = document.querySelector("#open-vault");
+vault.addEventListener("click", () => location.href = ttweaks.catalog.keymint.page);
 const overlay = document.querySelector("#remove-overlay");
 const destinations = document.querySelector("#destinations");
 const { tabs, scripting } = globalThis.browser ?? chrome;
@@ -187,11 +189,12 @@ function addTweak(id, tweak, site) {
     link.target = "_blank";
     link.rel = "noreferrer";
   }
+  let pageLink;
   if (tweak.page) {
-    const link = element(card, "a", tweak.pageLabel);
-    link.href = tweak.page;
-    link.target = "_blank";
-    link.rel = "noopener";
+    pageLink = element(card, "a", tweak.pageLabel);
+    pageLink.href = tweak.page;
+    if (!tweak.inPanel) pageLink.target = "_blank";
+    pageLink.rel = "noopener";
   }
 
   for (const [name, field] of Object.entries(tweak.settings ?? {})) {
@@ -220,6 +223,9 @@ function addTweak(id, tweak, site) {
       siteSwitch.checked = Boolean(hostname) && ttweaks.siteChoice(values, hostname);
       siteSwitch.parentElement.hidden = values.scope !== "site";
       showWebsite(values.scope === "site" && current?.scope !== "site");
+    } else if (id === "keymint") {
+      vault.hidden = !values.enabled;
+      showWebsite(values.enabled && !current?.enabled);
     } else if (id === "website.overlay") {
       overlay.hidden = !values.enabled;
       showWebsite(values.enabled && !current?.enabled);
@@ -227,6 +233,7 @@ function addTweak(id, tweak, site) {
       showDestinations(site, values);
       showWebsite(values.enabled && !current?.enabled);
     }
+    if (tweak.inPanel) pageLink.hidden = !values.enabled;
     current = values;
     if (tweak.perSite ? values.scope !== "off" : values.enabled) enabledIds.add(id);
     else enabledIds.delete(id);

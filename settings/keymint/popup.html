@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Keymint</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <a href="../index.html" class="brand" aria-label="Back to ttweaks"
+        ><img src="icon.svg" alt="" width="34" height="34" />
+        <div>
+          <h1>Keymint</h1>
+          <span>← Back to ttweaks</span>
+        </div></a
+      ><button id="lock" class="quiet" hidden>Lock</button>
+    </header>
+    <main>
+      <div id="notice" role="status" aria-live="polite"></div>
+      <section id="gate" hidden>
+        <div class="eyebrow">PRIVATE BY DESIGN</div>
+        <h2 id="gate-title">Unlock your vault</h2>
+        <p id="gate-help">Your accounts are encrypted and stored on this device.</p>
+        <form id="unlock-form">
+          <label
+            >Vault password<input
+              id="password"
+              type="password"
+              minlength="10"
+              required
+              autocomplete="current-password"
+              placeholder="At least 10 characters" /></label
+          ><label id="confirm-label" hidden
+            >Confirm password<input
+              id="confirm"
+              type="password"
+              minlength="10"
+              autocomplete="new-password" /></label
+          ><button class="primary" id="unlock-button">Unlock vault</button>
+        </form>
+        <label
+          >Auto-lock after<select id="auto-lock" aria-describedby="auto-lock-help">
+            <option value="1">1 minute</option>
+            <option value="5">5 minutes</option>
+            <option value="15" selected>15 minutes</option>
+            <option value="30">30 minutes</option>
+            <option value="60">1 hour</option>
+            <option value="0">Never (∞)</option>
+          </select></label
+        >
+        <p id="auto-lock-help" class="hint">
+          Applies from your next unlock. A browser restart or the Lock button always locks your vault.
+        </p>
+        <p class="hint">Keep your original recovery codes: there is no password reset.</p>
+      </section>
+      <section id="vault" hidden>
+        <div class="section-title">
+          <div>
+            <div class="eyebrow">AUTHENTICATOR</div>
+            <h2>Your accounts</h2>
+          </div>
+          <div class="account-tools">
+            <a href="import.html" target="_blank" rel="noopener">Import</a>
+            <button id="add" class="primary small">+ Add</button>
+          </div>
+        </div>
+        <input id="search" type="search" aria-label="Search accounts" placeholder="Search your accounts" />
+        <div id="accounts"></div>
+        <p class="hint">Codes refresh automatically. Filling never submits a form.</p>
+      </section>
+      <section id="editor" hidden>
+        <div class="section-title">
+          <h2>Add an account</h2>
+          <button id="cancel" class="quiet" type="button">Cancel</button>
+        </div>
+        <form id="account-form">
+          <label>Account name<input id="name" placeholder="GitHub · personal" maxlength="120" /></label
+          ><label
+            >Setup key or otpauth:// link<textarea
+              id="secret"
+              required
+              rows="3"
+              spellcheck="false"
+              autocomplete="off"
+              placeholder="Paste the secret from your 2FA setup"
+            ></textarea></label
+          ><label>Associated website<input id="origin" required placeholder="https://github.com" /></label>
+          <p class="hint">Only this exact origin can receive codes. Subdomains must match exactly.</p>
+          <label
+            >Filling behavior<select id="mode">
+              <option value="box">Show a “Fill code” box</option>
+              <option value="auto">Automatically fill empty code fields</option>
+            </select></label
+          >
+          <details>
+            <summary>Advanced settings</summary>
+            <div class="grid">
+              <label
+                >Digits<select id="digits">
+                  <option>6</option>
+                  <option>8</option>
+                </select></label
+              ><label
+                >Period (seconds)<input id="period" type="number" value="30" min="15" max="120" required
+              /></label>
+            </div>
+            <label
+              >Algorithm<select id="algorithm">
+                <option value="SHA1">SHA-1</option>
+                <option value="SHA256">SHA-256</option>
+                <option value="SHA512">SHA-512</option>
+              </select></label
+            >
+            <p class="hint">Settings in an otpauth link take precedence.</p>
+          </details>
+          <button id="save" class="primary">Save account</button>
+        </form>
+      </section>
+    </main>
+    <footer><span class="dot"></span> Local vault · No cloud sync</footer>
+    <script src="../../tweaks/keymint/core.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

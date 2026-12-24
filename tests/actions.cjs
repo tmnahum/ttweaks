@@ -7,6 +7,65 @@ const id = require("node:crypto").createHash("sha256").update(path).digest("hex"
   .slice(0, 32).replace(/./g, digit => String.fromCharCode(97 + parseInt(digit, 16)));
 const settings = "chrome-extension://" + id + "/settings/";
 
+async function testCodes(page, popup) {
+  await page.setContent('<input autocomplete="one-time-code">');
+  const toggle = popup.getByRole("switch", { name: "2FA codes" });
+  const open = popup.getByRole("link", { name: "Open vault" });
+  assert(!await open.isVisible());
+  const shortcut = popup.getByRole("button", { name: "Open 2FA vault" });
+  assert(!await shortcut.isVisible());
+  await toggle.check();
+  await shortcut.click();
+  await popup.locator("#password").fill("disposable test password");
+  await popup.locator("#confirm").fill("disposable test password");
+  await popup.locator("#unlock-button").click();
+  await popup.locator("#add").click();
+  await popup.locator("#name").fill("Test");
+  await popup.locator("#secret").fill("JBSWY3DPEHPK3PXP");
+  await popup.locator("#origin").fill(new URL(page.url()).origin);
+  await popup.locator("#mode").selectOption("auto");
+  await popup.locator("#save").click();
+  await popup.locator(".code").waitFor();
+  await page.waitForFunction(() => /^\d{6}$/.test(document.querySelector("input").value));
+  const importer = await popup.context().newPage();
+  await importer.goto(settings + "keymint/import.html");
+  const uri = "otpauth://totp/Test?secret=GEZDGNBVGY3TQOJQ&issuer=login.test";
+  await importer.locator("#file").setInputFiles({
+    name: "proton.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({version:1, entries:[{content:{uri}}, {content:{uri}}]}))
+  });
+  await importer.getByText("Review accounts").click();
+  await importer.getByText("Import selected").click();
+  await importer.getByText(/1 imported · 1 duplicates/).waitFor();
+  await importer.goto("https://login.test/");
+  await importer.setContent('<input autocomplete="one-time-code">');
+  await importer.waitForFunction(() => /^\d{6}$/.test(document.querySelector("input").value));
+  await importer.close();
+  await page.bringToFront();
+  await popup.evaluate(() => chrome.runtime.sendMessage({
+    channel: "keymint", type: "import",
+    accounts: [{ name: "Unlinked", secret: "JBSWY3DPEHPK3PXA", origin: "" }]
+  }));
+  await popup.reload();
+  const dialog = popup.waitForEvent("dialog");
+  const click = popup.getByRole("button", { name: "Set website" }).click();
+  const prompt = await dialog;
+  const suggestion = prompt.defaultValue();
+  await prompt.dismiss();
+  await click;
+  assert.equal(suggestion, new URL(page.url()).origin);
+  await popup.getByRole("link", { name: "Back to ttweaks" }).click();
+  await toggle.uncheck();
+  await popup.waitForFunction(async () => !(await chrome.storage.session.get("keymint.session"))["keymint.session"]);
+  await toggle.check();
+  await open.click();
+  await popup.getByRole("button", { name: "Unlock vault" }).waitFor();
+  await popup.getByRole("link", { name: "Back to ttweaks" }).click();
+  await toggle.uncheck();
+  await shortcut.waitFor({ state: "hidden" });
+  console.log("2FA vault creation, live autofill and locking on disable passed");
+}
+
 async function testOverlay(page, popup) {
   const toggle = popup.getByRole("switch", { name: "Behind the Overlay" });
   const automatic = popup.getByLabel("Auto-remove known popups");
@@ -546,6 +605,7 @@ async function test() {
     await popup.goto(settings + "index.html");
     await popup.locator("#toggle-all:enabled").waitFor();
     assert(!await popup.locator("#website").isVisible());
+    await testCodes(page, popup);
     await testOverlay(page, popup);
     await testOpenIn(browser, page, popup);
   } finally {

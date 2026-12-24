@@ -38,6 +38,15 @@ const ttweaks = {
       page: "open-in/index.html",
       pageLabel: "Manage buttons"
     },
+    keymint: {
+      site: "All sites",
+      title: "2FA codes",
+      description: "Generate and fill verification codes for websites saved in your encrypted Keymint vault.",
+      enabled: false,
+      page: "keymint/popup.html",
+      pageLabel: "Open vault",
+      inPanel: true
+    },
     videospeed: {
       site: "All sites",
       title: "Video Speed Controller",

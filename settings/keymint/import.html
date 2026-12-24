@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Import 2FA codes · ttweaks</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Import 2FA codes</h1>
+      <a href="popup.html">Back to vault</a>
+    </header>
+    <main>
+      <p>
+        Choose a plain-text Proton Authenticator export, JSON accounts or one otpauth:// link per line. Files
+        stay on this device.
+      </p>
+      <form id="source" autocomplete="off">
+        <input type="file" aria-label="Export file" id="file" />
+        <label>Or paste your export<textarea id="text" rows="5" spellcheck="false"></textarea></label>
+        <button class="primary">Review accounts</button>
+      </form>
+      <p id="notice" role="status"></p>
+      <form id="review" hidden autocomplete="off">
+        <p>
+          Check each website before importing. The exact origin you approve can receive codes automatically.
+          Leave blank to set it later.
+        </p>
+        <div id="rows"></div>
+        <button class="primary">Import selected</button>
+      </form>
+    </main>
+    <script src="../../tweaks/keymint/core.js"></script>
+    <script src="parse.js"></script>
+    <script src="import.js"></script>
+  </body>
+</html>
