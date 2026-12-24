@@ -3,25 +3,64 @@
   if (message?.type === "website.url") respond(location.href);
 });
 
-// This script runs only in the top frame. Check once per navigation so
-// changing a setting never sends an already open tab somewhere else.
-async function redirect() {
-  const page = new URL(location.href);
-  const settings = await ttweaks.storage.local.get(["website.openIn.enabled", "website.openIn.rules"]);
-  const rules = settings["website.openIn.rules"];
-  if (!settings["website.openIn.enabled"] || !Array.isArray(rules)) return;
-  for (const rule of rules) {
-    if (!rule?.automatic || !rule.domains?.length) continue;
-    const target = openIn.destination(rule, page);
-    if (!target) continue;
-    const allowed = await (globalThis.browser ?? chrome).runtime.sendMessage({
-      type: "website.redirect", destination: target.hostname
-    });
-    if (allowed && location.href === page.href) location.replace(target.href);
-    return;
+// A top-level page can change its path without loading a new document, as
+// YouTube does when opening a Short. Editing settings isn't a navigation.
+let firstVisit = true;
+let navigationWatch;
+ttweaks.observe("website.openIn", ({ enabled, rules }) => {
+  navigationWatch?.abort();
+  const current = new URL(location.href);
+  let checked = firstVisit ? null : current.href;
+  firstVisit = false;
+  if (!enabled || !Array.isArray(rules)) return;
+  const active = rules.filter(rule => rule?.automatic && rule.domains?.length && openIn.applies(rule, current));
+  if (!active.length) return;
+
+  navigationWatch = new AbortController();
+  const { signal } = navigationWatch;
+  async function redirect() {
+    if (signal.aborted || checked === location.href) return;
+    const page = new URL(location.href);
+    checked = page.href;
+    for (const rule of active) {
+      const target = openIn.destination(rule, page);
+      if (!target) continue;
+      const allowed = await (globalThis.browser ?? chrome).runtime.sendMessage({
+        type: "website.redirect", source: page.href, destination: target.href
+      });
+      if (allowed && !signal.aborted && location.href === page.href) location.replace(target.href);
+      return;
+    }
   }
-}
-redirect().catch(console.error);
+
+  const check = () => redirect().catch(console.error);
+  if (window.navigation) {
+    window.navigation.addEventListener("currententrychange", check, { signal });
+  } else {
+    // Older Firefox versions have no event for history.pushState.
+    window.addEventListener("yt-navigate-finish", check, { signal });
+    window.addEventListener("popstate", check, { signal });
+    const timer = setInterval(check, 500);
+    signal.addEventListener("abort", () => clearInterval(timer));
+  }
+  check();
+}, { rules: [] }).catch(console.error);
+
+// Embedded One Tap prompts can appear on many sites. Only match the
+// account picker, leaving ordinary sign-in buttons and login pages intact.
+ttweaks.register("website.overlay", ({ autoRemove }) => {
+  if (!autoRemove) return;
+  const sheet = new TweakStyleSheet();
+  const picker = 'iframe[src^="https://accounts.google.com/gsi/iframe/select?"]';
+  sheet.replaceSync(`
+    ${picker},
+    :is(#credential_picker_container, #credentials_picker_container, #credentials-picker-container):has(> ${picker}) {
+      display: none !important;
+    }
+  `);
+  sheet.attach(document);
+  return () => sheet.detach(document);
+});
 
 let titleEnabled = false;
 let notificationsHidden = false;

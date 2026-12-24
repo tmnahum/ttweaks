@@ -24,8 +24,11 @@ const ttweaks = {
     "website.overlay": {
       site: "All sites",
       title: "Behind the Overlay",
-      description: "Show a Remove overlay button in This website to dismiss popups and restore scrolling.",
-      enabled: false
+      description: "Add Remove overlay to This website. Automatic removal handles Reddit sign-up and app prompts and embedded Google One Tap popups.",
+      enabled: false,
+      settings: {
+        autoRemove: { label: "Auto-remove known popups", default: true }
+      }
     },
     "website.openIn": {
       site: "All sites",

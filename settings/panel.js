@@ -51,7 +51,7 @@ async function removeOverlay(tabId) {
   overlay.disabled = true;
   try {
     const [frame] = await scripting.executeScript({
-      target: { tabId }, files: ["/tweaks/website/overlay.js"]
+      target: { tabId }, files: ["/tweaks/website/overlay-tools.js", "/tweaks/website/overlay.js"]
     });
     if (typeof frame?.result !== "boolean") throw new Error();
     statusLine.textContent = frame.result ? "Overlay removed" : "No overlay found";
@@ -62,14 +62,15 @@ async function removeOverlay(tabId) {
   }
 }
 
-function showDestinations({ tabId, page }, { enabled, rules }) {
+function showDestinations({ tabId, page }, { enabled, rules, icons }) {
   destinations.replaceChildren();
   if (!enabled || !page) return;
   for (const rule of rules) {
     const target = openIn.destination(rule, page);
     if (!target) continue;
-    const button = element(destinations, "button", "Open in " + rule.name);
-    button.title = target.href;
+    const button = element(destinations, "button");
+    siteIcons.render(button, rule, icons);
+    button.title += "\n" + target.href;
     button.addEventListener("click", async () => {
       try {
         // The site may have changed its path since the popup opened.
@@ -242,6 +243,18 @@ function addTweak(id, tweak, site) {
     const name = Object.keys(controls).find(key => controls[key] === target);
     save(name, target.type === "checkbox" ? target.checked : target.value);
   });
+  if (id === "website.openIn" && site.page) {
+    tabs.onUpdated.addListener((tabId, change) => {
+      if (tabId !== site.tabId || !change.url) return;
+      const page = new URL(change.url);
+      if (page.origin !== site.page.origin) return;
+      site.page = page;
+      if (current?.enabled) {
+        showDestinations(site, current);
+        showWebsite(false);
+      }
+    });
+  }
   return ttweaks.observe(id, render, id === "website.openIn" ? openIn.defaults : {});
 }
 

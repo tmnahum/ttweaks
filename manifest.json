@@ -32,8 +32,13 @@
     },
     {
       "matches": ["http://*/*", "https://*/*"],
-      "js": ["shared/open-in.js", "tweaks/website/website.js"],
+      "js": ["shared/map-links.js", "shared/open-in.js", "tweaks/website/website.js"],
       "run_at": "document_start"
+    },
+    {
+      "matches": ["*://*.reddit.com/*"],
+      "js": ["tweaks/website/overlay-tools.js", "tweaks/website/reddit-overlay.js"],
+      "run_at": "document_end"
     },
     {
       "matches": ["http://*/*", "https://*/*"],

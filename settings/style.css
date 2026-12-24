@@ -46,10 +46,30 @@ details > p { margin: 0 0 6px; overflow-wrap: anywhere; }
 #website label[hidden] { display: none; }
 #website label { font-size: 14px; font-weight: 600; margin: 0; }
 #website label:not([hidden]) ~ label { margin-top: 10px; }
-#website article, #destinations { display: grid; gap: 8px; }
+#website article { display: grid; gap: 8px; }
+#destinations { display: flex; flex-wrap: wrap; gap: 7px; }
+#destinations button { width: 100%; }
 #site-switches:not(:has(label:not([hidden]))), #destinations:empty { display: none; }
 #website button { min-height: 34px; font-size: 13px; overflow-wrap: anywhere; }
-#destinations button::after { content: " ↗" / ""; }
+#destinations button:not(.icon-only)::after { content: " ↗" / ""; }
+#destinations button.icon-only, #button-preview.icon-only {
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 16px;
+  background: var(--card);
+}
+#destinations button.icon-only:hover, #destinations button.icon-only:focus-visible {
+  background: color-mix(in srgb, var(--accent) 8%, var(--card));
+  border-color: var(--accent);
+  color: var(--accent);
+}
 .scopes {
   display: grid;
   grid-template-columns: 1fr 1.6fr 1fr;

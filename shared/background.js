@@ -7,12 +7,15 @@ const browsingAllowed = () => !runtime.getManifest().browser_specific_settings?.
 // Stop chained rules (A → B → A) and sites that immediately send visitors
 // back. A different article on A should still work. Keep this only in memory.
 const redirects = new Map();
-async function allowRedirect(sender, destination) {
+async function allowRedirect(tabId, { source, destination }) {
   if (!await browsingAllowed()) return false;
-  const tabId = sender.tab.id;
   const recent = redirects.get(tabId);
-  if (recent && (recent.destination === new URL(sender.url).hostname || recent.source === sender.url)) return false;
-  const entry = { source: sender.url, destination };
+  const from = new URL(source).hostname;
+  const to = new URL(destination).hostname;
+  if (recent && (recent.host === from || recent.destination === source || recent.source === source)) return false;
+  // On a single host, block the two endpoints only. Opening a different
+  // Short immediately after the first should still open its watch page.
+  const entry = { source, destination, host: from === to ? null : to };
   redirects.set(tabId, entry);
   setTimeout(() => {
     if (redirects.get(tabId) === entry) redirects.delete(tabId);
@@ -21,7 +24,7 @@ async function allowRedirect(sender, destination) {
 }
 runtime.onMessage.addListener((message, sender, respond) => {
   if (message?.type !== "website.redirect" || !sender.tab || sender.frameId !== 0) return;
-  allowRedirect(sender, message.destination).then(respond, () => respond(false));
+  allowRedirect(sender.tab.id, message).then(respond, () => respond(false));
   return true;
 });
 

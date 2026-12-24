@@ -2,18 +2,9 @@
 (() => {
   const { body, documentElement: html } = document;
   if (!body) return false;
-  const reddit = /(^|\.)reddit\.com\.?$/i.test(location.hostname);
-  const upsells = [
-    "desktop-dynamic-upsell-modal", "#desktop-dynamic-upsell", "#desktop-dynamic-upsell-dialog",
-    "#blocking-modal", '[id^="app-upsell-blocking-bottom-sheet"]', ".configured-xpromo",
-    "xpromo-app-selector", "shreddit-signup-drawer", '[data-testid="login-prompt-modal"]'
-  ].join(",");
-  const dialogs = 'dialog[open], [role="dialog"], [role="alertdialog"], [aria-modal="true"]' +
-    (reddit ? "," + upsells + ", rpl-dialog-sheet, rpl-modal-card, rpl-bottom-sheet, .rpl-bottom-sheet, .rpl-dialog, faceplate-modal" : "");
-  const locks = ["rpl-scroll-lock", "scroll-is-blocked", "scroll-disabled", "scroll-lock",
-    "modal-open", "no-scroll", "noscroll", "overflow-hidden"];
-  const locked = [html, body].some(node => locks.some(name => node.classList.contains(name)));
-  const fixedTop = getComputedStyle(body).position === "fixed" ? parseFloat(getComputedStyle(body).top) : 0;
+  const { reddit, upsells, dialogs, snapshot, shadow, restore } = globalThis.ttweaksOverlay;
+  const state = snapshot();
+  const { locked } = state;
   const width = innerWidth, height = innerHeight;
   const roots = new Set([document]);
   const hits = new Set();
@@ -30,9 +21,8 @@
         if (stack.slice(index + 1).some(under => !under.contains(item) && !item.contains(under))) {
           coversContent.add(item);
         }
-        const shadow = item.shadowRoot || item.openOrClosedShadowRoot ||
-          (globalThis.browser ?? chrome).dom?.openOrClosedShadowRoot(item);
-        if (shadow) roots.add(shadow);
+        const inner = shadow(item);
+        if (inner) roots.add(inner);
         for (let node = item; node && node !== body && node !== html; node = node.parentElement) {
           hits.add(node);
         }
@@ -76,30 +66,7 @@
     else node.remove();
   }
 
-  function unlock(node) {
-    node.classList.remove(...locks);
-    const style = getComputedStyle(node);
-    const set = (key, value) => node.style.setProperty(key, value, "important");
-    if (node === html || node === body) {
-      if (style.position === "fixed") set("position", "static");
-      if (["hidden", "clip"].includes(style.overflowY)) set("overflow-y", "auto");
-    }
-    if (style.touchAction === "none") set("touch-action", "auto");
-    if (style.pointerEvents === "none") set("pointer-events", "auto");
-    if (style.filter.includes("blur(")) set("filter", style.filter.replace(/blur\([^)]+\)/g, "").trim() || "none");
-    node.removeAttribute("inert");
-    if (node.getAttribute("aria-hidden") === "true") node.removeAttribute("aria-hidden");
-  }
-  unlock(html);
-  unlock(body);
-  const content = "main, [role=main], #main-content, #root, #app, shreddit-app, .sidebar-grid";
-  for (const node of document.querySelectorAll(content + ", body > div")) {
-    const rect = node.getBoundingClientRect();
-    if (node.matches(content) || (rect.width >= width / 3 && rect.height >= height / 3 &&
-        rect.left < width && rect.right > 0 && rect.top < height && rect.bottom > 0)) unlock(node);
-  }
-  if (fixedTop < 0) scrollTo({ top: -fixedTop, behavior: "instant" });
-
+  restore(state);
   if (!reddit) return true;
   // Reddit may re-create its upsell or re-lock scrolling as the sheet unmounts.
   for (const delay of [100, 500, 1500]) setTimeout(() => {
@@ -108,24 +75,5 @@
     for (const node of [html, body]) node.classList.remove("rpl-scroll-lock", "scroll-is-blocked");
   }, delay);
 
-  // Some mobile sheets leave a document touchmove listener that cancels
-  // scrolling. Let vertical swipes reach the browser without reaching that
-  // listener. Preserve taps, horizontal galleries, pinching and form controls.
-  if (locked && navigator.maxTouchPoints) {
-    globalThis.ttweaksSwipe?.abort();
-    const controller = globalThis.ttweaksSwipe = new AbortController();
-    const options = { passive: true, capture: true, signal: controller.signal };
-    let start;
-    addEventListener("touchstart", event => {
-      start = event.touches.length === 1 ? event.touches[0] : null;
-    }, options);
-    addEventListener("touchmove", event => {
-      if (!start || event.touches.length !== 1 || !event.cancelable) return;
-      const touch = event.touches[0];
-      if (Math.abs(touch.clientY - start.clientY) <= Math.abs(touch.clientX - start.clientX)) return;
-      if (!event.target.closest("input, textarea, select, video, [contenteditable], " + dialogs)) event.stopPropagation();
-    }, options);
-    addEventListener("pagehide", () => controller.abort(), { once: true, signal: controller.signal });
-  }
   return true;
 })();

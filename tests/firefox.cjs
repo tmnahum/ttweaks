@@ -14,6 +14,7 @@ const withFirefox = require("./firefox-driver.cjs");
 const folder = mkdtempSync(join(tmpdir(), "ttweaks-firefox-"));
 const videos = new Map();
 const lookups = [];
+const faviconRequests = [];
 const watch = "https://www.youtube.com/watch?v=abc-_123456";
 const votes = `<segmented-like-dislike-button-view-model style="display:inline-flex">
   <like-button-view-model><button>Like</button></like-button-view-model>
@@ -22,7 +23,12 @@ const votes = `<segmented-like-dislike-button-view-model style="display:inline-f
   </segmented-like-dislike-button-view-model>`;
 
 function route(url, request) {
+  if (url.hostname === "reader.test") {
+    faviconRequests.push(request);
+    return { type: "image/png", body: readFileSync("settings/icons/t-32.png") };
+  }
   if (url.pathname === "/favicon.ico") return { status: 404, body: "" };
+  if (url.hostname === "accounts.google.com") return { body: "<!doctype html><p>Login</p>" };
   if (url.hostname === "returnyoutubedislikeapi.com") {
     lookups.push(request);
     return { type: "application/json", headers: { "Access-Control-Allow-Origin": "*" },
@@ -41,6 +47,9 @@ function route(url, request) {
       </script><iframe src="https://widget.test/"></iframe>` };
   }
   if (url.hostname === "widget.test") return { body: "<!doctype html><p>Embedded page</p>" };
+  if (url.hostname === "maps.apple.com" || url.hostname === "www.google.com") {
+    return { body: '<!doctype html><link rel="icon" href="data:,"><main>Maps</main>' };
+  }
   if (url.hostname === "old.reddit.com") return { body: "<!doctype html><main>Old Reddit</main>" };
   if (url.hostname === "www.reddit.com") {
     return { body: `<!doctype html><style>.rpl-scroll-lock { overflow:hidden }</style>
@@ -53,7 +62,7 @@ function route(url, request) {
       </script>` };
   }
   if (url.href.startsWith(watch)) {
-    return { body: `<!doctype html><title>(3) YouTube</title>
+    return { body: `<!doctype html><link rel="icon" href="data:,"><title>(3) YouTube</title>
       <ytd-notification-topbar-button-renderer>Bell <span id="notification-count">3</span></ytd-notification-topbar-button-renderer>
       <ytd-watch-flexy><ytd-watch-metadata>${votes}</ytd-watch-metadata>
       <div id="movie_player"><div class="ytp-endscreen-content">Recommendations</div>
@@ -250,11 +259,14 @@ async function test(ff) {
   await go(settings + "open-in/index.html");
   await wait(() => document.querySelector("#save:enabled"));
   await click("#enabled");
-  await run(() => {
+  const selectPreset = value => run(value => {
     const preset = document.querySelector("#preset");
-    preset.value = "Old Reddit";
+    preset.value = value;
     preset.dispatchEvent(new Event("change"));
-  });
+  }, value);
+  await selectPreset("Old Reddit");
+  assert(await run(() => document.querySelector("#icon-only").checked));
+  await wait(() => document.querySelector("#button-preview img")?.naturalWidth > 0);
   await click("#automatic");
   await click("#save");
   await consent(false);
@@ -263,15 +275,62 @@ async function test(ff) {
   await click("#save");
   await consent(true);
   await wait(() => document.querySelectorAll("#buttons li").length === 2);
+  await selectPreset("Apple Maps");
+  assert.equal(await run(() => document.querySelector("output").textContent),
+    "https://maps.apple.com/search?query=coffee&center=40.75%2C-73.98");
+  await click("#automatic");
+  await click("#save");
+  await wait(() => document.querySelectorAll("#buttons li").length === 3);
+  await selectPreset("Google Maps");
+  await click("#automatic");
+  await click("#save");
+  await wait(() => document.querySelectorAll("#buttons li").length === 4);
+  await selectPreset("YouTube player");
+  await click("#automatic");
+  await click("#save");
+  await wait(() => document.querySelectorAll("#buttons li").length === 5);
   await focus(tab);
+  await go("https://maps.apple.com/directions?destination=Park&waypoint=Cafe&waypoint=Museum&mode=walking");
+  await wait(() => location.hostname === "www.google.com" && document.querySelector("main")?.textContent === "Maps");
+  assert.equal(await call("/url"),
+    "https://www.google.com/maps/dir/?api=1&destination=Park&waypoints=Cafe%7CMuseum&travelmode=walking");
+  await go(watch);
+  await run(() => history.pushState({}, "", "/shorts/abc-_123456?t=15"));
+  await wait(url => location.href === url, watch + "&t=15");
   await go(reddit);
   await wait(() => document.querySelector("main")?.textContent === "Old Reddit");
   assert.equal(await call("/url"), reddit.replace("www.", "old."));
   await focus(panel);
   await run(() => browser.permissions.remove({ data_collection: ["browsingActivity"] }));
   await wait(() => !document.querySelector("#buttons").textContent.includes("Automatic"));
+  await run(() => {
+    document.querySelector("#name").value = "Reader";
+    document.querySelector("#template").value = "https://reader.test/path?article=%u";
+    document.querySelector("#template").dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  assert(await run(() => document.querySelector("#icon-only").checked));
+  assert.equal(faviconRequests.length, 0);
+  await click("#save");
+  await wait(() => document.querySelector("#buttons li:last-child img")?.src.startsWith("data:image/png;"));
+  assert.deepEqual(faviconRequests.map(request => request.url), ["https://reader.test/favicon.ico"]);
+  assert(!faviconRequests[0].headers.some(h => /^(referer|cookie)$/i.test(h.name)));
   await save({ "website.overlay.enabled": true });
+  await run(() => document.body.insertAdjacentHTML("beforeend", `
+    <div id="credential_picker_container"><iframe src="https://accounts.google.com/gsi/iframe/select?client_id=test"></iframe></div>
+    <iframe id="signin" src="https://accounts.google.com/gsi/button?client_id=test"></iframe>`));
+  await wait(() => document.querySelector("#signin").offsetWidth &&
+    !document.querySelector("#credential_picker_container").offsetWidth);
   await go(reddit);
+  await wait(() => location.hostname === "www.reddit.com" && document.querySelector("main")?.inert === false &&
+    !document.querySelector("rpl-dialog-sheet") && getComputedStyle(document.body).overflowY !== "hidden");
+  await run(() => {
+    document.body.classList.add("rpl-scroll-lock");
+    document.body.insertAdjacentHTML("beforeend", '<div id="app-upsell-blocking-bottom-sheet-seo">Join</div>');
+  });
+  await wait(() => !document.querySelector("#app-upsell-blocking-bottom-sheet-seo") &&
+    !document.body.classList.contains("rpl-scroll-lock"));
+  await save({ "website.overlay.autoRemove": false });
+  await go("https://www.reddit.com/r/manual/");
   await wait(() => document.querySelector("main")?.inert);
   await focus(panel);
   const redditPanel = await run(async url => {
@@ -279,18 +338,18 @@ async function test(ff) {
     await browser.tabs.update(site.id, { active: true });
     return (await browser.tabs.create({ active: false, url: browser.runtime.getURL("settings/index.html") })).id;
   }, "https://www.reddit.com/*");
-  await wait(() => browser.extension.getViews({ type: "tab" }).some(view =>
-    view.document.querySelector("#destinations")?.textContent.includes("Old Reddit")));
-  await run(() => browser.extension.getViews({ type: "tab" }).find(view =>
-    view.document.querySelector("#destinations")?.textContent.includes("Old Reddit"))
-    .document.querySelector("#remove-overlay").click());
+  const icon = '#destinations button[aria-label="Open in Old Reddit"] img';
+  await wait(icon => browser.extension.getViews({ type: "tab" }).some(view =>
+    view.document.querySelector(icon)?.naturalWidth > 0), icon);
+  await run(icon => browser.extension.getViews({ type: "tab" }).find(view =>
+    view.document.querySelector(icon)).document.querySelector("#remove-overlay").click(), icon);
   await wait(() => browser.extension.getViews({ type: "tab" }).some(view =>
     view.document.querySelector('[role="status"]')?.textContent === "Overlay removed"));
   await run(id => browser.tabs.remove(id), redditPanel);
   await save({ "website.openIn.enabled": false, "website.overlay.enabled": false });
   assert(await run(() => !document.querySelector("rpl-dialog-sheet") && !document.querySelector("main").inert &&
     getComputedStyle(document.body).overflowY !== "hidden"));
-  console.log("Firefox redirect consent, revocation, manual buttons and Reddit overlay removal passed");
+  console.log("Firefox consent, Maps, Shorts, favicon buttons, manual and automatic Reddit overlays passed");
 
   // Use Firefox's real permissions UI in the disposable profile.
   await go("about:addons");

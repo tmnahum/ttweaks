@@ -7,74 +7,102 @@
   <link rel="stylesheet" href="../style.css">
   <link rel="stylesheet" href="options.css">
   <script defer src="../../shared/catalog.js"></script>
+  <script defer src="../../shared/map-links.js"></script>
   <script defer src="../../shared/open-in.js"></script>
+  <script defer src="../site-icons.js"></script>
   <script defer src="options.js"></script>
 </head>
 <body>
+  <a href="../index.html">← ttweaks</a>
   <header>
-    <div>
-      <a href="../index.html">← ttweaks</a>
-      <h1>Open in</h1>
-    </div>
+    <h1>Open in</h1>
     <label>Enabled <input id="enabled" type="checkbox" role="switch" disabled></label>
   </header>
-  <p>Buttons appear under <strong>This website</strong> and open the current page in a new tab.</p>
-  <p id="paused" hidden>Open in is off. Enable it to show buttons and use saved redirects.</p>
-  <div class="feedback">
-    <span role="status"></span>
-    <button id="undo" hidden>Undo</button>
-  </div>
+  <p>Choose which shortcuts appear under <strong>This website</strong> in the toolbar.</p>
+  <p id="paused" hidden>Open in is off. Your buttons and redirects are paused.</p>
   <main>
     <section aria-labelledby="list-title">
-      <h2 id="list-title">Your buttons</h2>
-      <p>Use the arrows to reorder buttons. The first matching automatic redirect wins.</p>
+      <div class="heading">
+        <h2 id="list-title">Your buttons</h2>
+        <span id="count"></span>
+      </div>
+      <div class="feedback">
+        <span role="status"></span>
+        <button id="undo" hidden>Undo</button>
+      </div>
+      <p>Use the arrows to reorder. The first matching redirect wins.</p>
       <ol id="buttons"></ol>
       <p id="empty" hidden>Choose a preset or create a custom button to get started.</p>
     </section>
     <form aria-labelledby="editor-title">
-      <h2 id="editor-title">New button</h2>
+      <div class="heading">
+        <h2 id="editor-title">New button</h2>
+        <button type="button" id="cancel" hidden>Cancel</button>
+      </div>
       <label for="preset">Preset</label>
       <select id="preset"><option value="">Custom</option></select>
 
-      <label for="name">Button name</label>
-      <div class="name"><span>Open in</span><input type="text" id="name" placeholder="Wayback Machine" required></div>
+      <div class="field-heading">
+        <label for="name">Button name</label>
+        <label class="check"><input type="checkbox" id="icon-only" checked> Favicon only</label>
+      </div>
+      <input type="text" id="name" placeholder="Wayback Machine" required>
+      <p id="icon-hint" hidden></p>
 
-      <label for="template">URL template</label>
-      <input type="text" id="template" placeholder="https://web.archive.org/web/*/%s"
-        spellcheck="false" autocapitalize="none" required aria-describedby="tokens">
-      <p id="tokens"><code>%s</code> full URL · <code>%u</code> encoded URL · <code>%h</code> hostname<br>
-        <code>%p</code> path starting with /, including the query and fragment</p>
+      <fieldset id="template-fields">
+        <label for="template">URL template</label>
+        <input type="text" id="template" placeholder="https://web.archive.org/web/*/%s"
+          spellcheck="false" autocapitalize="none" required aria-describedby="tokens">
+        <p id="tokens"><code>%s</code> URL · <code>%u</code> encoded URL · <code>%h</code> host · <code>%p</code> path, query &amp; fragment</p>
+        <details id="matching">
+          <summary>Match a path or query</summary>
+          <label for="pattern">Source pattern</label>
+          <input type="text" id="pattern" placeholder="/shorts/{id}" spellcheck="false"
+            autocapitalize="none" aria-describedby="pattern-hint">
+          <p id="pattern-hint">Capture <code>{id}</code> in <code>/shorts/{id}</code> or <code>/watch?v={id}</code> and reuse it in the template. Add <code>/*</code> to match more path segments.</p>
+          <label class="check"><input type="checkbox" id="carry"> Keep extra query parameters and the fragment</label>
+        </details>
+      </fieldset>
+      <p id="map-hint" hidden>Converts searches, pins, map centers and directions. A place ID alone can’t be converted.</p>
 
       <label for="domains">Show on domains</label>
       <input type="text" id="domains" placeholder="All websites" spellcheck="false"
         autocapitalize="none" aria-describedby="domain-hint">
-      <p id="domain-hint">Separate domains with commas. Each includes its subdomains. Leave blank for all websites.</p>
+      <p id="domain-hint">Separate domains with commas. Subdomains are included.</p>
 
-      <label class="auto"><input type="checkbox" id="automatic"> Redirect automatically</label>
-      <p>Requires at least one domain. New visits open the destination in the current tab. Only use services you trust with the URL, including private links or tokens.</p>
-      <div id="example" hidden>
-        <small></small>
-        <output for="template domains"></output>
-      </div>
+      <label class="check"><input type="checkbox" id="automatic"> Redirect automatically</label>
+      <p id="redirect-hint">Choose at least one domain. Redirects replace the current tab. Only share URLs, including private links, with services you trust.</p>
+      <details id="example" hidden>
+        <summary>Test URL</summary>
+        <input type="text" id="test-url" aria-label="Test URL" autocomplete="off" spellcheck="false" autocapitalize="none">
+        <output for="template pattern domains test-url"></output>
+        <small>Preview only · never saved</small>
+      </details>
       <div class="actions">
         <button type="submit" id="save" disabled>Add button</button>
-        <button type="button" id="cancel" hidden>Cancel</button>
+        <span id="button-preview" role="img" hidden></span>
       </div>
     </form>
   </main>
   <template id="button-row">
     <li>
-      <div class="heading">
+      <div class="order">
+        <button class="up" title="Move up">↑</button>
+        <button class="down" title="Move down">↓</button>
+      </div>
+      <span class="mark" aria-hidden="true"></span>
+      <div class="description">
         <h3></h3>
-        <input type="checkbox" role="switch">
+        <p></p>
       </div>
-      <p></p>
-      <div class="actions">
-        <button class="edit">Edit</button>
-        <button class="delete">Delete</button>
-        <button class="up">↑</button>
-        <button class="down">↓</button>
-      </div>
+      <button class="edit">Edit</button>
+      <button class="delete" title="Delete">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/>
+        </svg>
+      </button>
+      <input type="checkbox" role="switch">
     </li>
   </template>
 </body>

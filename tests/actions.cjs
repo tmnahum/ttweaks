@@ -9,13 +9,14 @@ const settings = "chrome-extension://" + id + "/settings/";
 
 async function testOverlay(page, popup) {
   const toggle = popup.getByRole("switch", { name: "Behind the Overlay" });
+  const automatic = popup.getByLabel("Auto-remove known popups");
   const remove = popup.locator("#website").getByRole("button", { name: "Remove overlay" });
   const click = async (message = "Overlay removed") => {
     await popup.getByRole("status").evaluate(node => node.textContent = "");
     await remove.click();
     await popup.getByRole("status").getByText(message).waitFor();
   };
-  await page.setContent(`<!doctype html>
+  const desktop = `<!doctype html>
     <style>.rpl-scroll-lock { overflow: hidden; touch-action: none; }
       main { height: 2200px; filter: blur(4px); pointer-events: none; }</style>
     <body class="rpl-scroll-lock">
@@ -26,18 +27,53 @@ async function testOverlay(page, popup) {
         const root = document.querySelector("rpl-dialog-sheet").attachShadow({ mode: "closed" });
         root.innerHTML = '<dialog id="desktop-dynamic-upsell-dialog">Join Reddit</dialog>';
         root.querySelector("dialog").showModal();
-      </script>`);
+      </script>`;
+  await page.setContent(desktop);
   assert(!await remove.isVisible());
+  assert(await automatic.isChecked() && await automatic.isDisabled());
+  assert.equal(await page.locator("desktop-dynamic-upsell-modal").count(), 1);
   await popup.bringToFront();
   await toggle.check();
   await remove.waitFor();
-  assert.equal(await page.locator("desktop-dynamic-upsell-modal").count(), 1);
-  await click();
-  assert.equal(await page.locator("desktop-dynamic-upsell-modal").count(), 0);
+  await page.locator("desktop-dynamic-upsell-modal").waitFor({ state: "detached" });
   await page.getByRole("button", { name: "Post" }).click();
   assert.equal(await page.locator("button").innerText(), "Read");
   assert(await page.evaluate(() => getComputedStyle(document.querySelector("main")).filter === "none" &&
     getComputedStyle(document.body).overflowY !== "hidden" && getComputedStyle(document.body).touchAction === "auto"));
+  await page.evaluate(() => {
+    history.pushState({}, "", "/r/another/");
+    document.body.classList.add("rpl-scroll-lock");
+    document.body.insertAdjacentHTML("beforeend", '<section><div data-testid="login-prompt-modal">Join</div></section>');
+  });
+  await page.waitForFunction(() => !document.querySelector("[data-testid=login-prompt-modal]") &&
+    !document.body.classList.contains("rpl-scroll-lock"));
+  await page.evaluate(() => document.body.classList.add("rpl-scroll-lock"));
+  await page.waitForFunction(() => !document.body.classList.contains("rpl-scroll-lock"));
+  await page.evaluate(() => {
+    const host = document.createElement("rpl-dialog-sheet");
+    const root = host.attachShadow({ mode: "closed" });
+    document.body.append(host);
+    setTimeout(() => {
+      root.innerHTML = '<dialog id="desktop-dynamic-upsell-dialog" open>Sign up</dialog>';
+    }, 20);
+  });
+  await page.locator("rpl-dialog-sheet").waitFor({ state: "detached" });
+  await toggle.uncheck();
+  await remove.waitFor({ state: "hidden" });
+  await page.evaluate(() => document.body.insertAdjacentHTML("beforeend", "<shreddit-signup-drawer>Join</shreddit-signup-drawer>"));
+  await page.waitForTimeout(100);
+  assert.equal(await page.locator("shreddit-signup-drawer").count(), 1, "switching off disconnects automatic removal");
+  await toggle.check();
+  await page.locator("shreddit-signup-drawer").waitFor({ state: "detached" });
+  await page.evaluate(() => {
+    document.body.insertAdjacentHTML("beforeend",
+      '<dialog><textarea>My post</textarea></dialog><div id="blocking-modal">Join</div>');
+    document.querySelector("dialog").showModal();
+    document.body.classList.add("rpl-scroll-lock");
+  });
+  await page.locator("#blocking-modal").waitFor({ state: "detached" });
+  assert(await page.evaluate(() => document.querySelector("dialog").open && document.body.classList.contains("rpl-scroll-lock")));
+  await automatic.uncheck();
 
   await page.setViewportSize({ width: 390, height: 780 });
   const touch = await page.context().newCDPSession(page);
@@ -64,7 +100,7 @@ async function testOverlay(page, popup) {
         event.preventDefault();
       }, { passive: false });
     </script>`);
-  await click();
+  await automatic.check();
   await page.waitForFunction(() => !document.querySelector(".rpl-bottom-sheet, .backdrop, #blocking-modal") &&
     !document.body.classList.contains("scroll-is-blocked") && scrollY === 240);
   await page.bringToFront();
@@ -83,13 +119,32 @@ async function testOverlay(page, popup) {
   await touch.detach();
   await popup.bringToFront();
   await page.setViewportSize({ width: 1280, height: 800 });
+  await automatic.uncheck();
+  await page.goto("https://www.reddit.com/r/another/");
+  await page.setContent(desktop);
+  await page.waitForTimeout(180);
+  assert.equal(await page.locator("desktop-dynamic-upsell-modal").count(), 1);
+  await click();
+  assert.equal(await page.locator("desktop-dynamic-upsell-modal").count(), 0);
+  await automatic.check();
   await page.goto("https://articles.test/");
+  await page.evaluate(() => document.body.insertAdjacentHTML("beforeend", `
+    <div id="credential_picker_container"><iframe src="https://accounts.google.com/gsi/iframe/select?client_id=test"></iframe></div>
+    <iframe id="signin" src="https://accounts.google.com/gsi/button?client_id=test"></iframe>
+    <button id="blocking-modal">Unrelated control</button>`));
+  await page.locator("#credential_picker_container").waitFor({ state: "hidden" });
+  assert(await page.locator("#signin").isVisible() && await page.locator("#blocking-modal").isVisible());
+  await automatic.uncheck();
+  await page.locator("#credential_picker_container").waitFor();
+  await automatic.check();
+  await page.locator("#credential_picker_container").waitFor({ state: "hidden" });
   await page.setContent(`<!doctype html>
     <style>body { overflow: hidden } header { position: fixed; top: 0; z-index: 500 }
       #dim { position: fixed; inset: 0; background: #0008 }
       .box { position: fixed; inset: 25%; background: white }</style>
     <header>Menu</header><main><article>Article</article><video></video></main>
-    <div id="dim"></div><section class="box" role="dialog">Subscribe</section>`);
+    <div id="dim"></div><section id="blocking-modal" class="box" role="dialog">Subscribe</section>`);
+  assert.equal(await page.locator("#blocking-modal").count(), 1);
   await click();
   await page.waitForFunction(() => !document.querySelector("#dim, .box"));
   assert.equal(await page.locator("header, main, article, video").count(), 4);
@@ -119,7 +174,7 @@ async function testOverlay(page, popup) {
   assert.equal(await page.locator("#feed .image-overlay").innerText(), "Image caption");
   await toggle.uncheck();
   await popup.locator("#website").waitFor({ state: "hidden" });
-  console.log("Desktop and mobile Reddit prompts, scrolling, native dialogs and backdrops passed");
+  console.log("Automatic and manual Reddit prompts, scrolling, dialog safety, One Tap and backdrops passed");
 }
 
 async function testOpenIn(browser, page, popup) {
@@ -153,7 +208,7 @@ async function testOpenIn(browser, page, popup) {
 
   await visit("https://www.reddit.com/r/test/");
   await on.check();
-  await button("Wayback Machine").waitFor();
+  await button("Wayback Machine").locator("img").waitFor();
   const path = "/r/test/comments/one/a%20word?sort=new&lang=fr#two";
   const source = "https://www.reddit.com" + path;
   await page.evaluate(path => history.pushState({}, "", path), path);
@@ -167,33 +222,75 @@ async function testOpenIn(browser, page, popup) {
   await manager.locator("#save:enabled").waitFor();
   const preset = manager.getByLabel("Preset");
   const name = manager.getByLabel("Button name");
+  const iconOnly = manager.getByLabel("Favicon only");
   const template = manager.getByLabel("URL template");
   const domains = manager.getByLabel("Show on domains");
   const automatic = manager.getByLabel("Redirect automatically");
   const power = manager.getByRole("switch", { name: "Enabled", exact: true });
-  const row = value => manager.getByRole("listitem").filter({ hasText: "Open in " + value });
+  const row = value => manager.getByRole("listitem").filter({
+    has: manager.getByRole("heading", { name: value, exact: true })
+  });
   const save = async () => {
     await manager.locator("#save").click();
     await manager.waitForFunction(() => !document.querySelector("#name").value);
   };
   assert(await power.isChecked());
+  assert(await iconOnly.isChecked());
+  assert(await manager.evaluate(async () => {
+    for (const rule of openIn.presets) {
+      const image = new Image();
+      image.src = siteIcons.source(rule, {});
+      await image.decode();
+      if (!image.naturalWidth || !image.src.startsWith(chrome.runtime.getURL("/"))) return false;
+    }
+    return true;
+  }), "every preset has an offline favicon");
+  assert(await manager.evaluate(async () => {
+    const original = window.fetch;
+    let cancelled = false;
+    try {
+      window.fetch = async () => new Response(new ReadableStream({
+        start(controller) { controller.enqueue(new Uint8Array(256 * 1024 + 1)); },
+        cancel() { cancelled = true; }
+      }));
+      return await siteIcons.download("https://oversized.test") === null && cancelled;
+    } finally {
+      window.fetch = original;
+    }
+  }), "a large response is cancelled even without Content-Length");
   for (const label of ["archive.ph", "Old Reddit", "shitter.privacy2026.st"]) {
     await preset.selectOption({ label });
     assert.equal(await name.inputValue(), label);
     assert(!await automatic.isChecked());
+    assert(await iconOnly.isChecked());
+    if (label === "shitter.privacy2026.st") await iconOnly.uncheck();
     await save();
     await row(label).waitFor();
   }
   await button("Old Reddit").waitFor();
   assert.equal(await section.getByRole("button").count(), 3);
+  const squares = await section.locator(".icon-only").evaluateAll(icons => icons.map(button => {
+    const { width, height, y } = button.getBoundingClientRect();
+    return { width, height, y, text: button.textContent, title: button.title };
+  }));
+  assert.equal(squares.length, 3);
+  assert(squares.every(square => square.width === square.height && square.width >= 32 && square.text === ""));
+  assert.equal(squares[0].y, squares[1].y);
+  assert.match(squares[2].title, /Open in Old Reddit/);
   await checkNewTab("archive.ph", "https://archive.ph/" + source);
   await checkNewTab("Old Reddit", "https://old.reddit.com" + path);
   await visit("https://mobile.twitter.com/author/status/123?lang=en#tweet");
   await checkNewTab("shitter.privacy2026.st", "https://shitter.privacy2026.st/author/status/123?lang=en#tweet");
   await visit("https://x.com/author/status/456");
+  assert.equal(await button("shitter.privacy2026.st").textContent(), "Open in shitter.privacy2026.st");
   await checkNewTab("shitter.privacy2026.st", "https://shitter.privacy2026.st/author/status/456");
+  await manager.reload();
+  await row("shitter.privacy2026.st").getByText("Edit").click();
+  assert(!await iconOnly.isChecked());
+  await manager.locator("#cancel").click();
+  assert(await iconOnly.isChecked());
   await manager.bringToFront();
-  for (const label of ["Google Translate", "github.dev"]) {
+  for (const label of ["Google Translate", "Kagi Translate", "github.dev"]) {
     await preset.selectOption({ label });
     await save();
   }
@@ -201,6 +298,7 @@ async function testOpenIn(browser, page, popup) {
   await checkNewTab("github.dev", "https://github.dev/example/repo/blob/main/index.js#L20");
   await checkNewTab("Google Translate", "https://translate.google.com/translate?sl=auto&tl=en&u=" +
     encodeURIComponent(page.url()));
+  await checkNewTab("Kagi Translate", "https://translate.kagi.com/" + page.url());
   await visit("https://notreddit.com/");
   assert(!await button("github.dev").isVisible());
   assert(!await button("Old Reddit").isVisible());
@@ -210,6 +308,20 @@ async function testOpenIn(browser, page, popup) {
   assert(!await button("Old Reddit").isVisible());
   await visit(source);
   await manager.bringToFront();
+  const iconRequests = [];
+  await browser.addCookies([{ name: "login", value: "private", url: "https://reader.test/" }]);
+  // Playwright's route handler silently cancels /favicon.ico. Intercept the
+  // editor's actual requests directly through Chromium's debugging protocol.
+  const requests = await browser.newCDPSession(manager);
+  await requests.send("Fetch.enable", { patterns: [{ urlPattern: "https://*/*" }] });
+  requests.on("Fetch.requestPaused", async ({ requestId, request }) => {
+    iconRequests.push(request);
+    await requests.send("Fetch.fulfillRequest", {
+      requestId, responseCode: request.url.includes("missing.test") ? 404 : 200,
+      responseHeaders: [{ name: "Content-Type", value: "image/png" }],
+      body: require("node:fs").readFileSync("settings/icons/t-32.png").toString("base64")
+    });
+  });
   await name.fill("Lookup");
   for (const invalid of ["javascript:alert('%s')", "file:///%s", "https://%h/%s", "https://user@host.test/%p",
     "https://reader.test/no-placeholder"]) {
@@ -220,11 +332,18 @@ async function testOpenIn(browser, page, popup) {
   await domains.fill("https://reddit.com/path");
   assert(!await domains.evaluate(field => field.checkValidity()));
   await domains.fill("REDDIT.com, news.test, reddit.com");
+  assert(await iconOnly.isChecked());
+  assert.equal(iconRequests.length, 0, "editing a button never contacts its destination");
   await save();
   await button("Lookup").waitFor();
+  assert.equal(iconRequests.length, 1);
+  assert.equal(iconRequests[0].url, "https://reader.test/favicon.ico");
+  assert(!Object.entries(iconRequests[0].headers).some(([name, value]) => /^(cookie|referer)$/i.test(name) && value));
+  assert.match(await button("Lookup").locator("img").getAttribute("src"), /^data:image\/png;base64,/);
   await checkNewTab("Lookup", "https://reader.test/www.reddit.com?address=" + encodeURIComponent(source));
   await manager.bringToFront();
   await row("Lookup").getByText("Edit").click();
+  assert(await iconOnly.isChecked());
   assert.equal(await domains.inputValue(), "reddit.com, news.test");
   await name.fill("Reader");
   await save();
@@ -233,19 +352,129 @@ async function testOpenIn(browser, page, popup) {
   await manager.reload();
   await row("Reader").getByRole("switch").check();
   await button("Reader").waitFor();
+  assert.equal(iconRequests.length, 1, "a rename, toggle and reload reuse the cached icon");
   await manager.getByRole("button", { name: "Move archive.ph up" }).click();
-  await section.getByRole("button").first().getByText("Open in archive.ph").waitFor();
-  await row("Reader").getByText("Delete").click();
+  await popup.waitForFunction(() => document.querySelector("#destinations button").ariaLabel === "Open in archive.ph");
+  await row("Reader").getByRole("button", { name: "Delete Reader" }).click();
   await button("Reader").waitFor({ state: "hidden" });
   await manager.getByRole("button", { name: "Undo" }).click();
-  await button("Reader").waitFor();
-  await row("Reader").getByText("Delete").click();
+  await button("Reader").locator("img").waitFor();
+  await row("Reader").getByRole("button", { name: "Delete Reader" }).click();
   await button("Reader").waitFor({ state: "hidden" });
+  assert.deepEqual(await manager.evaluate(async () =>
+    (await chrome.storage.local.get("website.openIn.icons"))["website.openIn.icons"]), {});
+  await name.fill("Fallback");
+  await template.fill("https://missing.test/%s");
+  assert(await iconOnly.isChecked());
+  await save();
+  assert.equal(await button("Fallback").innerText(), "F");
+  assert.equal(iconRequests[1].url, "https://missing.test/favicon.ico");
+  await requests.detach();
+  await checkNewTab("Fallback", "https://missing.test/" + source);
+  await row("Fallback").getByRole("button", { name: "Delete Fallback" }).click();
   await manager.setViewportSize({ width: 320, height: 700 });
   assert(await manager.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await manager.setViewportSize({ width: 1024, height: 820 });
-  console.log("Preset and custom URLs, domain boundaries, button management and persistence passed");
+  console.log("Favicon layout, privacy, fallback, presets, domain boundaries, button management and persistence passed");
 
+  const pattern = manager.getByLabel("Source pattern");
+  const carry = manager.getByLabel("Keep extra query parameters");
+  const sample = manager.getByLabel("Test URL");
+  const result = manager.locator("output");
+  const short = "https://www.youtube.com/shorts/abc-_123456?t=12&v=wrong&list=one#time";
+  const watch = "https://www.youtube.com/watch?v=abc-_123456&t=12&list=one#time";
+  await preset.selectOption({ label: "YouTube Shorts → regular video" });
+  assert.equal(await pattern.inputValue(), "/shorts/{id}");
+  assert(await carry.isChecked());
+  await manager.locator("#example summary").click();
+  await sample.fill(short);
+  assert.equal(await result.innerText(), watch);
+  await sample.fill(watch);
+  assert.match(await result.innerText(), /won’t appear/);
+  await save();
+  assert(!await manager.evaluate(async () => JSON.stringify(await chrome.storage.local.get()).includes("abc-_123456")));
+  await visit(watch);
+  assert(!await button("YouTube player").isVisible());
+  await page.evaluate(url => history.pushState({}, "", url), short);
+  await button("YouTube player").waitFor();
+  await checkNewTab("YouTube player", watch);
+  await page.evaluate(url => history.replaceState({}, "", url), watch);
+  await button("YouTube player").waitFor({ state: "hidden" });
+
+  await manager.bringToFront();
+  const location = "https://www.google.com/maps/place/Union+Square/@42,-71,12z/data=!3d40.735!4d-73.99";
+  const apple = "https://maps.apple.com/place?coordinate=40.735%2C-73.99&name=Union+Square";
+  await preset.selectOption({ label: "Google Maps → Apple Maps" });
+  assert(!await template.isVisible());
+  await manager.locator("#example summary").click();
+  await domains.fill("google.co.uk");
+  assert.match(await sample.getAttribute("placeholder"), /^https:\/\/google\.co\.uk\/maps\//);
+  assert.match(await result.innerText(), /^https:\/\/maps\.apple\.com\/search/);
+  await domains.fill("google.com, google.co.uk");
+  await sample.fill(location);
+  assert.equal(await result.innerText(), apple);
+  await save();
+  await preset.selectOption({ label: "Apple Maps → Google Maps" });
+  await save();
+  await visit("https://www.google.com/search?q=Union+Square");
+  assert(!await button("Apple Maps").isVisible());
+  await visit("https://www.google.co.uk/maps?q=London");
+  await checkNewTab("Apple Maps", "https://maps.apple.com/search?query=London");
+  await visit(location);
+  await checkNewTab("Apple Maps", apple);
+  await visit(apple);
+  await checkNewTab("Google Maps", "https://www.google.com/maps/search/?api=1&query=40.735%2C-73.99");
+  await manager.bringToFront();
+  await manager.locator("#matching summary").click();
+  await iconOnly.uncheck();
+  await name.fill("Article");
+  await domains.fill("news.test");
+  await pattern.fill("/story/{bad");
+  assert(!await pattern.evaluate(input => input.checkValidity()));
+  await pattern.fill("/story/{author}?post={id}");
+  await template.fill("https://reader.test/{unknown}");
+  assert(!await template.evaluate(input => input.checkValidity()));
+  await template.fill("https://reader.test/{author}/{id}");
+  await carry.check();
+  const story = "https://news.test/story/anne?lang=en&post=4%2F2#heading";
+  const reader = "https://reader.test/anne/4%2F2?lang=en#heading";
+  await manager.locator("#example summary").click();
+  await sample.fill(story);
+  assert.equal(await result.innerText(), reader);
+  await save();
+  await manager.reload();
+  await row("Article").getByText("Edit").click();
+  assert.equal(await pattern.inputValue(), "/story/{author}?post={id}");
+  assert(await carry.isChecked());
+  assert.equal(await sample.inputValue(), "");
+  await manager.locator("#cancel").click();
+  await visit(story);
+  await checkNewTab("Article", reader);
+  console.log("Translator buttons, local previews, custom captures, Shorts and both Maps presets passed");
+
+  await manager.bringToFront();
+  for (const label of ["YouTube player", "Apple Maps", "Google Maps"]) {
+    await row(label).getByText("Edit").click();
+    assert.equal(await preset.inputValue(), label);
+    await automatic.check();
+    await save();
+  }
+  await page.goto(short, { waitUntil: "commit" });
+  await page.waitForURL(watch);
+  await page.evaluate(() => history.pushState({}, "", "/shorts/ZYX98765432?start=13"));
+  await page.waitForURL("https://www.youtube.com/watch?v=ZYX98765432&start=13");
+  await row("YouTube player").getByRole("switch").uncheck();
+  await page.evaluate(url => history.pushState({}, "", url), short);
+  await page.waitForTimeout(200);
+  assert.equal(page.url(), short, "disabling a rule stops in-page redirects");
+  await page.goto(location, { waitUntil: "commit" });
+  await page.waitForURL(apple);
+  await page.waitForTimeout(200);
+  assert.equal(page.url(), apple, "opposite Maps presets cannot bounce back");
+  console.log("Same-site redirects on page loads and history changes, disabling and Maps loop prevention passed");
+
+  await visit(source);
+  await manager.bringToFront();
   await row("Old Reddit").getByText("Edit").click();
   await automatic.check();
   await domains.fill("");
@@ -277,6 +506,7 @@ async function testOpenIn(browser, page, popup) {
   assert.equal(page.url(), source);
 
   for (const [from, to] of [["alpha", "beta"], ["alpha", "gamma"], ["beta", "alpha"]]) {
+    await iconOnly.uncheck();
     await name.fill(to);
     await template.fill("https://" + to + ".test%p");
     await domains.fill(from + ".test");
@@ -307,7 +537,7 @@ async function test() {
     browser.setDefaultTimeout(5000);
     const popup = await browser.newPage();
     const page = await browser.newPage();
-    await browser.route("https://**/*", route => route.fulfill({
+    await page.route("https://**/*", route => route.fulfill({
       contentType: "text/html", body: "<!doctype html><title>Test</title><main>Page</main>"
     }));
     await page.goto("https://www.reddit.com/r/firefox/");

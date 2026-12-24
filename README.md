@@ -6,7 +6,7 @@ start off. **Enable all** sets Dark mode and Hide tab counts to **Per website**
 and turns on the other tweaks. **Disable all** turns everything off.
 Both buttons preserve your website choices and Open in buttons. Changes
 are saved locally in the browser profile. Automatic redirects take effect
-on the next page load. Other settings apply to open tabs immediately.
+on the next navigation. Other settings apply to open tabs immediately.
 Reload existing site tabs once after installing or reloading the extension.
 
 ## Install
@@ -57,22 +57,44 @@ The extension stores your selected hostnames locally.
 Under **All sites**, turn on either tool to add its buttons to the top of
 the toolbar popup. Both tools start off and work on HTTP and HTTPS pages.
 
-**Behind the Overlay** adds **Remove overlay**. Click it once to dismiss
-a blocking popup and restore scrolling and clicks. It handles dialogs,
-backdrops and Reddit's sign-up and app prompts, including mobile scroll
-locks. On Reddit it also checks briefly for prompts that reappear.
-It only runs when clicked. Reload the page to undo a removal. It can only
-reveal content already loaded on the page.
+**Behind the Overlay** adds **Remove overlay**. Click it once to dismiss a
+blocking popup and restore scrolling and clicks. Reload to undo a removal.
+This can only reveal content already loaded on the page.
+
+**Auto-remove known popups** starts checked. When Behind the Overlay is
+enabled, it removes Reddit sign-up and app prompts, including ones that
+return after navigation, and restores scrolling on mobile. It also hides
+embedded Google One Tap popups across sites. Browser-owned prompts are
+outside the page. Uncheck this option to keep just the manual button.
 
 **Open in** starts with a **Wayback Machine** button. Choose **Manage
-buttons** to add, edit, reorder, turn off or delete buttons. The presets
-include Wayback Machine, archive.ph, Old Reddit, shitter.privacy2026.st
-for X and Twitter, Google Translate and github.dev. A manual button opens
-the destination in a new tab.
+buttons** to add, edit, reorder, turn off or delete buttons. Clicking a
+button opens its destination in a new tab. Presets include Wayback Machine,
+archive.ph, Old Reddit, shitter.privacy2026.st for X and Twitter, github.dev,
+Google Translate and Kagi Translate. The Google Translate template uses
+English by default. Change `tl=en` to choose another language.
 
-For a custom button, enter a name and an HTTP or HTTPS URL template. The
-editor previews the destination using a sample address. Use one or more
-placeholders after the destination host.
+New buttons start with **Favicon only** checked. Uncheck it to show a
+text label. Icons share a row in the toolbar. Hover to see the name and
+destination. Saved buttons keep their existing style.
+The [preset icons](settings/icons/sites/SOURCES.md) are bundled. For a
+custom site, saving an icon-only button requests `/favicon.ico` from its
+destination without cookies, a referrer or the current page URL. The icon
+is cached locally until its last icon-only button is removed or changed.
+If the icon is unavailable, the button shows its initial.
+
+- **YouTube Shorts → regular video** opens a Short in the regular player
+  and keeps timestamps, playlists and the fragment.
+- **Google Maps → Apple Maps** and **Apple Maps → Google Maps** convert
+  searches, pins, map centers and directions, including stops and travel
+  modes when available. The Google preset matches `google.com` by default.
+  Add regional domains such as `google.co.uk` under **Show on domains**.
+  Conversion uses only the URL. Open shortened links first. A place ID by
+  itself cannot identify a location in the other service.
+
+For a custom button, enter a name and an HTTP or HTTPS URL template. Use
+one or more placeholders after the destination host. Paste a **Test URL**
+to check the destination locally. The editor never saves or visits it.
 
 | Placeholder | Value | Example template |
 | --- | --- | --- |
@@ -80,16 +102,33 @@ placeholders after the destination host.
 | `%u` | URL encoded for a query parameter | `https://reader.example/?url=%u` |
 | `%p` | Path starting with `/`, including query and fragment | `https://old.reddit.com%p` |
 | `%h` | Hostname | `https://lookup.example/?host=%h` |
+| `{id}` | Value captured by the source pattern | `https://www.youtube.com/watch?v={id}` |
 
-Leave **Show on domains** blank for all websites, or list domains separated
-by commas. Each domain includes its subdomains. Buttons skip their own
-destination host and pages with usernames or passwords in the URL.
+Open **Match a path or query** to show a button only on matching URLs.
+A name in braces captures a whole path segment or query value. Captures
+are URL-encoded when inserted into the template. A trailing `/*` allows
+more path segments. Query parameters can appear in any order.
+
+| Source pattern | URL template |
+| --- | --- |
+| `/shorts/{id}` | `https://www.youtube.com/watch?v={id}` |
+| `/watch?v={id}` | `https://youtu.be/{id}` |
+| `/search?q={term}` | `https://duckduckgo.com/?q={term}` |
+| `/users/{author}/posts/*?post={id}` | `https://reader.example/{author}/{id}` |
+
+**Keep extra query parameters and the fragment** carries over any query
+parameters the pattern didn't use. Values in the destination template
+take priority. Leave **Show on domains** blank for all websites, or list
+domains separated by commas. Each includes its subdomains. Buttons skip
+URLs with credentials. A same-host rewrite must leave its source pattern
+so it can't redirect itself.
 
 **Redirect automatically** requires at least one source domain. For example,
 choose Old Reddit, check the box and save to open Reddit links on
 `old.reddit.com` in the same tab. The first matching automatic rule wins on
-each new top-level page load. Redirects skip embedded frames and avoid
-immediate loops. Turning off Open in pauses all buttons and redirects.
+each new top-level visit, including in-page navigation. Redirects skip
+embedded frames and avoid immediate loops. Turning off Open in pauses all
+buttons and redirects.
 
 Only choose destinations you trust. The URL sent to the destination can
 contain private query parameters or fragments. Firefox asks for optional
@@ -260,11 +299,14 @@ modules are checked in. Run `./tools/vendor-videospeed.sh` to reproduce them
 from the pinned source archive with curl, Node.js and npm. No network access
 or build step is required to install either downloaded ZIP.
 
-Run `node tests/live.cjs` to replay delivery timing and jitter without a browser.
+Run `node tests/open-in.cjs` to check URL templates, path and query matching,
+translation and Maps conversions without a browser. Run `node tests/live.cjs`
+to replay delivery timing and jitter.
 With `playwright-core` available to Node.js and `CHROME_PATH` set to a
 Chromium binary that supports unpacked extensions, run `node tests/website.cjs`,
 `node tests/actions.cjs`, `node tests/youtube.cjs` and `node tests/videospeed.cjs`.
-The actions suite covers Reddit-style dialogs, mobile swipes, custom buttons
+The actions suite covers Reddit-style dialogs, mobile swipes, One Tap,
+favicon loading and privacy, button editing, URL previews, in-page navigation
 and redirect loops. The last test uses
 FFmpeg with libvpx to create temporary fixed-rate and variable-rate videos. Set `FFMPEG` if the executable
 is outside your PATH. The tests use local fixtures and temporary profiles.
