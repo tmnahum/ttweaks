@@ -1233,7 +1233,7 @@
      * @private
      */
     stateFor(video) {
-      const desired = this.config.settings.lastSpeed;
+      const desired = this.config.speedFor(video);
       if (desired === null || desired === void 0) {
         return { state: window.VSC.SpeedArbiter.loadState({}), conflict: null };
       }
@@ -1301,8 +1301,8 @@
      * @param {number} speed
      * @private
      */
-    claimAuthority(speed) {
-      this.config.persistAuthority(speed);
+    claimAuthority(speed, video) {
+      this.config.persistAuthority(speed, video);
       this.clearAllEchoTransactions();
       this.authorityEpoch += 1;
       for (const conflict of this.timedConflicts) {
@@ -1326,9 +1326,9 @@
     noteUserSet(video, speed, { startsAuthorityEpoch = true } = {}) {
       const A = window.VSC.SpeedArbiter;
       if (startsAuthorityEpoch) {
-        this.claimAuthority(speed);
+        this.claimAuthority(speed, video);
       } else {
-        this.config.persistAuthority(speed);
+        this.config.persistAuthority(speed, video);
       }
       const { state } = this.stateFor(video);
       const result = A.step(state, { type: A.EVENTS.USER_SET, speed });
@@ -1475,7 +1475,7 @@
         }
         this.clearTemporaryReleaseTimer(video);
         this.classifier.consumeGesture(video);
-        this.claimAuthority(adopted);
+        this.claimAuthority(adopted, video);
         this.applyState(this.conflictFor(video), next);
         this.eventManager?.actionHandler?.syncIndicator(video, adopted);
         this.eventManager?.actionHandler?.acknowledgeUserSpeed?.(video);
@@ -1483,7 +1483,7 @@
       }
       this.applyState(conflict, next);
       if (next.fightCount > previousFightCount) {
-        this.armFightTimer(conflict);
+        this.armFightTimer(conflict, video);
         const silent = suppressRetryEcho || effects.some((entry) => entry.type === A.EFFECTS.WRITE && entry.silent);
         window.VSC.logger.info(
           `Fight detection: attempt ${next.fightCount}, site rate ${rawRate} -> re-applying ${state.desired}${silent ? " silently" : ""} (input ${inputAge}ms ago)`
@@ -1571,7 +1571,7 @@
      * @param {Object|null} conflict
      * @private
      */
-    armFightTimer(conflict) {
+    armFightTimer(conflict, video) {
       if (!conflict) {
         return;
       }
@@ -1585,7 +1585,7 @@
           const { state } = A.step(
             {
               mode: conflict.mode,
-              desired: this.config.settings.lastSpeed,
+              desired: this.config.speedFor(video),
               fightCount: conflict.fightCount,
               warQuiet: conflict.warQuiet,
               rearmBudget: conflict.rearmBudget,
@@ -3295,7 +3295,7 @@
           authorityBatch.hasClaimedAuthority = true;
         }
       } else {
-        this.config.persistAuthority(targetSpeed);
+        this.config.persistAuthority(targetSpeed, video);
       }
       this.writeRate(video, targetSpeed);
       this.syncIndicator(video, targetSpeed);
@@ -3305,9 +3305,9 @@
      * Get user's preferred speed, respecting rememberSpeed setting.
      * @returns {number} Preferred speed (lastSpeed when remembering, 1.0 otherwise)
      */
-    getPreferredSpeed() {
+    getPreferredSpeed(video) {
       if (this.config.settings.rememberSpeed) {
-        return this.config.settings.lastSpeed || 1;
+        return this.config.speedFor(video) || 1;
       }
       return 1;
     }

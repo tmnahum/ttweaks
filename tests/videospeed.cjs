@@ -2,6 +2,7 @@
 // All players, including those at YouTube URLs, are offline test fixtures.
 const assert = require("node:assert/strict");
 const { clip, player, startStream } = require("./media.cjs");
+const testContent = require("./content.cjs");
 const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
@@ -72,6 +73,8 @@ async function test(browser, folder) {
   assert.equal(defaults.audioBoolean, true);
   assert.equal(defaults.rememberSpeed, true);
   assert.equal(defaults.speedScope, "site");
+  assert.equal(defaults.youtubeSpeedByType, true);
+  assert.equal(defaults.liveOnlyButton, true);
   assert.equal(defaults.visibilityScope, "site");
   assert.equal(defaults.startHidden, true);
   assert.equal(defaults.lastHidden, null);
@@ -85,7 +88,7 @@ async function test(browser, folder) {
   assert.equal(defaults.controllerOpacity, 0.3);
   assert(defaults.keyBindings.every(binding => binding.predefined));
   const original = structuredClone(defaults);
-  for (const key of ["speedScope", "visibilityScope", "lastHidden"]) delete original[key];
+  for (const key of ["speedScope", "visibilityScope", "lastHidden", "youtubeSpeedByType", "liveOnlyButton"]) delete original[key];
   original.keyBindings.pop();
   for (const binding of original.keyBindings.slice(9)) binding.predefined = false;
   Object.assign(original.keyBindings[9], { action: "rewind", value: 0.01 });
@@ -100,7 +103,8 @@ async function test(browser, folder) {
   await upload({ keyBindings: [{ action: "invalid" }] });
   await options.locator("#status.error").waitFor();
   assert.deepEqual(await exportProfile(), defaults);
-  for (const invalid of [{ speedScope: "everywhere" }, { visibilityScope: true }, { lastHidden: "false" }]) {
+  for (const invalid of [{ speedScope: "everywhere" }, { visibilityScope: true }, { lastHidden: "false" },
+    { youtubeSpeedByType: 1 }, { liveOnlyButton: "false" }]) {
     await upload({ ...defaults, ...invalid });
     await options.locator("#status.error").waitFor();
     assert.deepEqual(await exportProfile(), defaults);
@@ -188,6 +192,7 @@ async function test(browser, folder) {
   const media = page.locator("video").first();
   const controller = page.locator(".player vsc-controller");
   const indicator = controller.locator(".draggable");
+  const endButton = controller.locator('button[data-action="seekEnd"]');
   const press = key => page.keyboard.press(key);
   const visit = async (path = "player.test/", enabled = true) => {
     await page.bringToFront();
@@ -311,6 +316,8 @@ async function test(browser, folder) {
   await options.locator("#tab-settings").click();
   await chooseScope("visibilityScope", "site");
   await chooseScope("speedScope", "global");
+  assert(await options.locator("#youtubeSpeedByType").isDisabled());
+  assert(await options.locator("#typeHint").isVisible());
   await reset(6);
   await save();
   await visit("first.test/");
@@ -342,6 +349,8 @@ async function test(browser, folder) {
   await options.getByText("Settings imported").waitFor();
   assert.deepEqual(await exportProfile(), settings);
   await chooseScope("speedScope", "site");
+  assert(await options.locator("#youtubeSpeedByType").isEnabled());
+  assert(await options.locator("#typeHint").isHidden());
   await save();
   await visit("second.test/");
   await expectSpeed(0.9);
@@ -392,7 +401,30 @@ async function test(browser, folder) {
       video.seekable.end(0) === (finite ? 3600 : 2 ** 30), finite);
   };
   await visit("live.test/");
+  assert(await endButton.isDisabled());
+  // Explicit live indicators are local to a player, even on a page with
+  // an ordinary recording and a DVR reporting the same finite duration.
+  await page.evaluate(() => document.body.insertAdjacentHTML("beforeend", `
+    <div class="video-js vjs-live"><video controls muted src="/30.webm"></video></div>
+    <media-player><video controls muted src="/30.webm"></video></media-player>`));
+  for (const selector of [".video-js", "media-player"]) {
+    const button = page.locator(selector + ' vsc-controller button[data-action="seekEnd"]');
+    await button.waitFor({ state: "attached" });
+    if (selector === "media-player") {
+      assert(await button.isDisabled());
+      await page.locator(selector).evaluate(player => player.setAttribute("data-live", ""));
+    }
+    assert(await button.isEnabled());
+    assert(await endButton.isDisabled());
+    await page.locator(selector).evaluate(player => {
+      player.classList.remove("vjs-live");
+      player.removeAttribute("data-live");
+    });
+    assert(await button.isDisabled());
+  }
+  await page.evaluate(() => document.querySelectorAll(".video-js, media-player").forEach(node => node.remove()));
   await stream();
+  assert(await endButton.isEnabled());
   await press("g");
   assert.equal(await speed(), 1);
   assert.equal(await time(), 0);
@@ -486,6 +518,7 @@ async function test(browser, folder) {
   await expectSpeed(4);
   await page.evaluate(() => { window.liveSource.duration = 3600; });
   await expectSpeed(1.1);
+  assert(await endButton.isDisabled());
 
   await visit("www.youtube.com/watch?v=live");
   await stream({ finite: true });
@@ -510,6 +543,79 @@ async function test(browser, folder) {
   await expectSpeed(1);
   assert.equal(await page.evaluate(() => window.moves), 0);
   console.log("Live buffer, temporary speed, pause, manual changes and YouTube live badge passed");
+
+  await testContent({
+    visit: address => visit(address.slice("https://".length)),
+    run: (fn, arg) => page.evaluate(fn, arg),
+    wait: (fn, arg) => page.waitForFunction(fn, arg),
+    rate: expectSpeed, press
+  });
+  // A choice in another tab takes effect on the next Short, even when
+  // YouTube reuses a player that has already seen both types.
+  const shortsTab = await browser.newPage();
+  await shortsTab.goto("https://www.youtube.com/shorts/peer");
+  await shortsTab.locator("vsc-controller .draggable").waitFor({ state: "attached" });
+  await shortsTab.keyboard.press("d");
+  await shortsTab.waitForFunction(() => document.querySelector("video").playbackRate === 1);
+  await shortsTab.close();
+  await page.bringToFront();
+  await expectSpeed(0.9);
+  const navigateYouTube = path => page.evaluate(path => {
+    history.pushState({}, "", path);
+    document.dispatchEvent(new Event("yt-navigate-finish"));
+  }, path);
+  await navigateYouTube("/watch?v=next");
+  await expectSpeed(1.8);
+  await navigateYouTube("/shorts/next");
+  await expectSpeed(1);
+  await press("a");
+  await expectSpeed(0.9);
+  await options.bringToFront();
+  await options.locator("#youtubeSpeedByType").uncheck();
+  await save();
+  await expectSpeed(1.8);
+  await options.locator("#youtubeSpeedByType").check();
+  await save();
+  await expectSpeed(0.9);
+  await options.locator("#rememberSpeed").uncheck();
+  assert(await options.locator("#youtubeSpeedByType").isDisabled());
+  assert(await options.locator("#liveOnlyButton").isEnabled());
+  await save();
+  const memory = await siteData();
+  await visit("www.youtube.com/shorts/another");
+  await expectSpeed(1);
+  await press("d");
+  await expectSpeed(1.1);
+  assert.deepEqual(await siteData(), memory);
+  await options.bringToFront();
+  await options.locator("#rememberSpeed").check();
+  await save();
+  await expectSpeed(0.9);
+  assert.deepEqual(await exportProfile(), defaults);
+  await chooseScope("speedScope", "global");
+  await save();
+  await visit("www.youtube.com/shorts/global");
+  await expectSpeed(1);
+  await press("d");
+  await expectSpeed(1.1);
+  await visit("www.youtube.com/watch?v=global");
+  await expectSpeed(1.1);
+  assert.deepEqual(await siteData(), memory);
+  await options.bringToFront();
+  await chooseScope("speedScope", "site");
+  await options.locator("#tab-advanced").click();
+  await options.locator("#add-site-rule").click();
+  await options.locator(".rulePattern").last().fill("youtube.com");
+  await options.locator(".ruleSpeed").last().fill("1.35");
+  await save();
+  await visit("www.youtube.com/shorts/rule");
+  await expectSpeed(1.35);
+  assert.deepEqual(await siteData(), memory);
+  await options.bringToFront();
+  await options.locator("#tab-settings").click();
+  await menu("restore");
+  await options.getByText("Defaults restored").waitFor();
+  await expectSpeed(1);
 
   await visit();
   await options.bringToFront();
@@ -564,7 +670,16 @@ async function test(browser, folder) {
   await page.waitForFunction(() => !document.querySelector("video").paused);
   await press("Backquote");
   assert(await media.evaluate(video => video.paused));
-  await controller.locator('[data-action="seekEnd"]').click();
+  assert(await endButton.isDisabled());
+  const pausedAt = await time();
+  await endButton.evaluate(button => button.click());
+  assert.equal(await time(), pausedAt);
+  await options.bringToFront();
+  await options.locator("#liveOnlyButton").uncheck();
+  await save();
+  await page.bringToFront();
+  await indicator.hover();
+  await endButton.click();
   await idle();
   assert.equal(await time(), 12.9);
   await seek(1);
@@ -954,6 +1069,11 @@ async function testPrivateMemory(browser) {
   const second = await openWindow();
   await visit(second, "shared.test", 1.8, true);
   await visit(normal, "shared.test", 1.1, true);
+  await visit(first, "www.youtube.com/shorts/private", 1, false);
+  await first.keyboard.press("d");
+  await visit(second, "www.youtube.com/shorts/second", 1.1, false);
+  await visit(second, "www.youtube.com/watch?v=regular", 1, false);
+  await visit(normal, "www.youtube.com/shorts/normal", 1, false);
   assert.deepEqual(await session(), {});
 
   await setScope("global");

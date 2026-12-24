@@ -90,7 +90,8 @@ If a chunk is overdue, the controller waits for fresh data before speeding
 up. If a late chunk interrupts catch-up with over a second still buffered,
 the controller can retry once within half a second. Unexpected network
 gaps can still cause buffering. On YouTube, the controller uses the Live
-button when available. On recordings, the same control skips to the end.
+button when available. On recordings, **G** skips to the end and **▶▶**
+is disabled by default.
 
 Open **Controller settings** in its own tab to edit keyboard and wheel
 shortcuts, audio support, remembered speed, controller visibility and exclusive
@@ -109,6 +110,26 @@ your per-site choices.
   it to start visible on new sites. While hidden, the indicator briefly shows
   the speed after you change it or edit controller settings. Press **W** during
   that feedback to keep the controller visible.
+
+**Content awareness** has two options, both on by default.
+
+- **Separate speeds on YouTube** works with **Remember playback speed**
+  set to **Per site**. Regular videos keep your existing YouTube speed.
+  Shorts, music videos and livestreams each start at 1× until you choose
+  a speed for that type. Hover over the speed to see which type is active.
+  Site rules still take priority. Turn this option off to share the regular
+  speed across YouTube. **Global** still shares one speed across sites.
+- **Use ▶▶ only on livestreams** applies to all sites. The controller
+  recognizes streams with an indefinite duration and checks YouTube,
+  Video.js and Vidstack players for live playback with a fixed duration. Some
+  sites give streams a fixed duration without exposing a live indicator.
+  Turn this option off to let **▶▶** seek to the end when no stream is detected.
+
+YouTube detection uses the current page and player metadata locally, without
+another network request. Live playback takes priority over Shorts, and Shorts
+take priority over music. Replays count as recordings. Music detection uses
+YouTube’s music labels and Music category, so it can include other videos
+in that category and miss videos without those labels.
 
 Per-site choices use the player origin’s `localStorage`. The site can read,
 change or clear them. Embedded players may have separate storage. If storage
@@ -200,7 +221,9 @@ Chromium binary that supports unpacked extensions, run `node tests/website.cjs`,
 FFmpeg with libvpx to create temporary fixed-rate and variable-rate videos. Set `FFMPEG` if the executable
 is outside your PATH. The tests use local fixtures and temporary profiles.
 The controller test enables incognito access only in its temporary profile
-to check isolation and cleanup across private windows.
+to check isolation and cleanup across private windows. Both browser suites
+run `tests/content.cjs` to check YouTube speed memory across video types
+and in-page navigation.
 
 After packaging, run `node tests/firefox.cjs` with Node.js 22 or newer,
 FFmpeg, Firefox and geckodriver available. Set `FIREFOX_PATH` and

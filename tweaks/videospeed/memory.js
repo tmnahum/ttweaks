@@ -4,6 +4,8 @@ const playbackMemory = (() => {
   const { extension, runtime } = globalThis.browser ?? chrome;
   const isPrivate = extension.inIncognitoContext;
   const siteKey = name => "ttweaks.videospeed." + name;
+  // Regular videos keep the existing site choice, including on upgrade.
+  const speedKey = type => type === "video" ? "lastSpeed" : "lastSpeed." + type;
   const fallback = {};
   const privateValues = {};
   let profile;
@@ -91,11 +93,11 @@ const playbackMemory = (() => {
 
   return {
     observe,
-    get speed() {
-      return profile.rememberSpeed ? VSC.normalizeSpeed(read("lastSpeed", profile.speedScope)) : null;
+    speedFor(type) {
+      return profile.rememberSpeed ? VSC.normalizeSpeed(read(speedKey(type), profile.speedScope)) : null;
     },
-    set speed(value) {
-      if (profile.rememberSpeed) remember("lastSpeed", value, profile.speedScope);
+    saveSpeed(type, value) {
+      if (profile.rememberSpeed) remember(speedKey(type), value, profile.speedScope);
     },
     get hidden() {
       return read("lastHidden", profile.visibilityScope) ?? profile.startHidden;

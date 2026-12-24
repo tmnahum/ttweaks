@@ -51,6 +51,13 @@
       "run_at": "document_start"
     },
     {
+      "matches": ["https://*.youtube.com/*", "https://*.youtube-nocookie.com/*"],
+      "js": ["tweaks/videospeed/youtube.js"],
+      "world": "MAIN",
+      "all_frames": true,
+      "run_at": "document_start"
+    },
+    {
       "matches": ["http://*/*", "https://*/*", "file:///*"],
       "all_frames": true,
       "match_about_blank": true,
@@ -60,6 +67,7 @@
         "tweaks/videospeed/vendor/engine.js",
         "tweaks/videospeed/frames.js",
         "tweaks/videospeed/live.js",
+        "tweaks/videospeed/content.js",
         "tweaks/videospeed/memory.js",
         "tweaks/videospeed/controller.js"
       ],

@@ -1,7 +1,7 @@
 const $ = selector => document.querySelector(selector);
 const { VSC } = window;
 const { displayKeyFromCode, BLACKLISTED_CODES, KEYCODE_TO_CODE, wheelInputFromEvent, isTouchpadScroll } = VSC.Constants;
-const preferences = ["audioBoolean", "rememberSpeed", "startHidden", "exclusiveKeys"];
+const preferences = ["audioBoolean", "rememberSpeed", "youtubeSpeedByType", "liveOnlyButton", "startHidden", "exclusiveKeys"];
 const scopes = ["speedScope", "visibilityScope"];
 const selectedScope = key => $("#" + key + " input:checked").value;
 const numbers = ["controllerOpacity", "controllerButtonSize", "logLevel"];
@@ -230,7 +230,11 @@ function highlightCSS() {
 function updateScopes() {
   const remember = $("#rememberSpeed").checked;
   $("#speedScope").disabled = !remember;
-  const speedHint = selectedScope("speedScope") === "site"
+  const perSite = selectedScope("speedScope") === "site";
+  $("#youtubeSpeedByType").disabled = !remember || !perSite;
+  $("#typeHint").hidden = remember && perSite;
+  $("#typeHint").textContent = remember ? "Choose Per site to use this." : "Turn on Remember playback speed to use this.";
+  const speedHint = perSite
     ? "Use your last speed on each site."
     : "Use one speed across all sites.";
   $("#speedHint").textContent = remember ? speedHint : "Let the site choose the speed.";

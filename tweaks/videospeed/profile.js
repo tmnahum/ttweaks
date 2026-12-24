@@ -7,6 +7,8 @@ const videoSpeed = {
     lastHidden: null,
     rememberSpeed: true,
     speedScope: "site",
+    youtubeSpeedByType: true,
+    liveOnlyButton: true,
     visibilityScope: "site",
     exclusiveKeys: false,
     audioBoolean: true,

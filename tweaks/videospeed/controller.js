@@ -5,17 +5,7 @@
   const { stateManager, siteHandlerManager, logger } = VSC;
   VSC.inIframe = VSC.DomUtils.inIframe;
 
-  // YouTube gives live media a finite duration that can extend an hour
-  // into the future. Its Live button maps a DVR position back to live.
-  function livePlayer(video) {
-    const player = VSC.YouTubeHandler.matches() ? video.closest(".html5-video-player") : null;
-    const badge = player?.querySelector("button.ytp-live-badge");
-    const atLive = badge?.classList.contains("ytp-live-badge-is-livehead");
-    if (video.duration === Infinity || atLive || player?.querySelector(".ytp-time-display.ytp-live")) {
-      return { goLive: !atLive && !badge?.disabled ? badge : null };
-    }
-    return null;
-  }
+  const speedActions = ["slower", "faster", "reset", "fast"];
 
   class Shortcuts extends VSC.EventManager {
     isTypingContext(target) {
@@ -43,6 +33,14 @@
         if (!event?.repeat) this.config.toggleVisibility();
         return;
       }
+      if (videoContent.youtube && event?.type === "keydown" && (speedActions.includes(action) || action === "seekEnd")) {
+        const videos = stateManager.getControlledElements().filter(media => !media.classList.contains("vsc-cancelled"));
+        if (videos.length > 1) {
+          const active = videoContent.activePlayer(videos);
+          if (active) this.executeAction(action, value, active, event);
+          return;
+        }
+      }
       super.runAction(action, value, event);
     }
 
@@ -57,22 +55,72 @@
         media.vsc.frames?.step(action === "nextFrame" ? 1 : -1, event, this.config.settings.exclusiveKeys);
       } else {
         // Relative speed commands must start from the user's chosen rate.
-        if (["slower", "faster", "reset", "fast"].includes(action)) media.vsc.stopCatchUp?.();
+        if (speedActions.includes(action)) {
+          media.vsc.stopCatchUp?.();
+          if (videoContent.youtube) media.vsc.refreshContent();
+        }
         super.executeAction(action, value, media, event, options);
       }
     }
   }
 
   class Controller extends VSC.VideoController {
-    seekEnd() {
+    get speedType() {
+      return this.config.settings.youtubeSpeedByType ? this.contentType : "video";
+    }
+
+    initializeSpeed() {
+      this.contentType = videoContent.typeOf(this.video);
+      this.config.loadSpeed(this.speedType);
+      super.initializeSpeed();
+    }
+
+    refreshContent(restore = false) {
+      const type = videoContent.typeOf(this.video);
+      const changed = type !== this.contentType;
+      if (changed) {
+        this.resetBuffer();
+        this.contentType = type;
+      }
+      if (restore || (changed && this.config.settings.youtubeSpeedByType)) {
+        // A reused player must not carry a held rate, a suppressed speed
+        // correction or the reset shortcut's previous value across types.
+        this.stopCatchUp?.();
+        this.speedBeforeReset = null;
+        this.arbitration.release(this.video);
+        this.config.loadSpeed(this.speedType);
+        if (this.video.readyState >= HTMLMediaElement.HAVE_METADATA) this.applyLifecycleSpeed("loadedmetadata");
+      }
+      if (changed || restore) this.updateContentControls();
+      this.watchBuffer();
+    }
+
+    updateContentControls() {
+      if (this.config.settings.youtubeSpeedByType) {
+        this.speedIndicator.title = "YouTube · " + videoContent.labels[this.speedType];
+      } else this.speedIndicator.removeAttribute("title");
+      const live = this.contentType === "live";
+      const disabled = !live && this.config.settings.liveOnlyButton;
+      const title = live ? "Catch up live" : disabled ? "Catch up (livestreams only)" : "Seek to end";
+      const button = this.endButton;
+      button.disabled = disabled;
+      button.style.opacity = disabled ? "0.4" : "";
+      button.style.cursor = disabled ? "default" : "";
+      button.title = title;
+      button.setAttribute("aria-label", title);
+    }
+
+    seekEnd(fromButton = false) {
       const video = this.video;
-      const live = livePlayer(video);
-      if (live) {
+      this.refreshContent();
+      if (this.contentType === "live") {
         if (video.paused || video.seeking || video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) return;
-        if (live.goLive) live.goLive.click();
+        const goLive = videoContent.liveButton(video);
+        if (goLive) goLive.click();
         else this.catchUp();
         return;
       }
+      if (fromButton && this.endButton.disabled) return;
 
       const ranges = video.seekable;
       const last = ranges.length - 1;
@@ -173,7 +221,9 @@
         return button;
       };
 
-      const end = addButton("seekEnd", "Catch up live or seek to end", () => this.seekEnd());
+      const end = addButton("seekEnd", "Catch up live", () => this.seekEnd(true));
+      this.endButton = end;
+      this.updateContentControls();
       end.style.marginRight = "0.8em";
       const arrows = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       arrows.setAttribute("viewBox", "0 0 18 12");
@@ -244,7 +294,7 @@
       const options = { signal: this.bufferListeners.signal };
       this.watchBuffer = () => {
         const playing = !document.hidden && !video.paused && !video.seeking && !video.ended;
-        if (playing && livePlayer(video)) {
+        if (playing && this.contentType === "live") {
           if (this.bufferTimer !== undefined) return;
           // timeupdate can be 250 ms apart, too coarse for short live chunks.
           const sample = () => {
@@ -262,9 +312,9 @@
         this.bufferTimer = undefined;
         this.liveBuffer.reset();
       };
-      for (const type of ["playing", "durationchange", "seeked"]) {
-        video.addEventListener(type, this.watchBuffer, options);
-      }
+      videoContent.observe(video, event =>
+        this.refreshContent(event?.type === "loadedmetadata" && this.config.settings.youtubeSpeedByType), options);
+      video.addEventListener("seeked", this.watchBuffer, options);
       for (const type of ["pause", "ended", "seeking", "emptied"]) {
         video.addEventListener(type, this.resetBuffer, options);
       }
@@ -295,6 +345,7 @@
   function start({ initialSpeed, ...settings }, previousPlayers) {
     const styles = new TweakStyleSheet();
     const roots = new WeakMap();
+    const speeds = new Map();
     const updateStyles = () => styles.replaceSync(forSite(VSC.controllerCSS + "\n" + settings.customCSS));
     const config = {
       settings,
@@ -314,9 +365,21 @@
       getKeyBinding(action) {
         return settings.keyBindings.find(item => item.action === action)?.value ?? false;
       },
-      persistAuthority(lastSpeed) {
-        settings.lastSpeed = lastSpeed;
-        playbackMemory.speed = lastSpeed;
+      loadSpeed(type) {
+        // Pick up another tab's choice when a new video or type loads,
+        // leaving playback in progress and site rule overrides alone.
+        if (speeds.has(type) && (!settings.youtubeSpeedByType || initialSpeed != null)) return;
+        // YouTube can keep the previous video's rate when reusing a player.
+        const fallback = settings.youtubeSpeedByType ? 1 : null;
+        speeds.set(type, initialSpeed ?? playbackMemory.speedFor(type) ?? fallback);
+      },
+      speedFor(video) {
+        return speeds.get(video?.vsc?.speedType ?? "video");
+      },
+      persistAuthority(lastSpeed, video) {
+        const type = video.vsc.speedType;
+        speeds.set(type, lastSpeed);
+        playbackMemory.saveSpeed(type, lastSpeed);
       },
       toggleVisibility() {
         setHidden(!settings.startHidden);
@@ -371,7 +434,6 @@
       try {
         // Leave site storage untouched on pages without playable media.
         if (!initialized) {
-          settings.lastSpeed = initialSpeed ?? playbackMemory.speed;
           settings.startHidden = playbackMemory.hidden;
           initialized = true;
         }
@@ -429,6 +491,9 @@
           .some(name => settings[name] !== next[name]);
         const audioChanged = next.audioBoolean !== settings.audioBoolean;
         const cssChanged = next.customCSS !== settings.customCSS;
+        const typesChanged = next.youtubeSpeedByType !== settings.youtubeSpeedByType ||
+          (next.youtubeSpeedByType && next.siteRevision !== settings.siteRevision);
+        if (typesChanged) speeds.clear();
         Object.assign(settings, next);
         refreshVisibility();
         logger.setVerbosity(settings.logLevel);
@@ -443,6 +508,8 @@
           }
         }
         for (const { controller } of stateManager.controllers.values()) {
+          if (typesChanged) controller.refreshContent(true);
+          else controller.updateContentControls();
           if (appearance) controller.updateAppearance();
           if (settings.startHidden) actions.flashController(controller.div);
         }
@@ -467,6 +534,12 @@
     }
     const href = location.protocol === "about:" ? ancestors[0] : location.href;
     const resolved = href && VSC.resolveRuntimeSettings({ ...profile, lastSpeed: null }, href, ancestors);
+    if (resolved) {
+      resolved.youtubeSpeedByType = videoContent.youtube && profile.youtubeSpeedByType &&
+        profile.rememberSpeed && profile.speedScope === "site";
+      resolved.liveOnlyButton = profile.liveOnlyButton;
+      resolved.siteRevision = profile.siteRevision;
+    }
     if (session && resolved && session.siteSpeed === resolved.initialSpeed) {
       session.update(resolved);
       return;

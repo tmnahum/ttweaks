@@ -14,7 +14,7 @@ tar -xzf source.tar.gz --strip-components=1
 cp LICENSE "$out/"
 
 # Keep the upstream dependency order, but let ttweaks own storage, startup,
-# and teardown. Only Netflix needs a page-world adapter.
+# and teardown.
 cd src
 # Keep the older layout fixes from applying to similarly named elements on
 # other sites. Use the same domain markers as controller-css-defaults.js.
@@ -35,6 +35,15 @@ JS
 
 # Only our Netflix adapter should receive seeks from ttweaks.
 sed -i 's/videospeed-seek/ttweaks-videospeed-seek/g' site-handlers/netflix-handler.js
+
+# Let ttweaks choose the speed for the player being changed. A page can
+# contain several kinds of video, including preloaded YouTube Shorts.
+sed -i -E '
+  s/this\.config\.settings\.lastSpeed/this.config.speedFor(video)/g
+  s/(claimAuthority|persistAuthority)\((speed|adopted|targetSpeed)\)/\1(\2, video)/g
+  s/armFightTimer\(conflict\)/armFightTimer(conflict, video)/g
+  s/getPreferredSpeed\(\)/getPreferredSpeed(video)/g
+' core/speed-arbitration.js core/action-handler.js
 sed -n '/^import /p' entries/inject-entry.js |
   grep -vE '/(constants|debug-helper|storage-manager|settings|scripts/netflix|inject)\.js' > entries/engine.js
 cat >> entries/engine.js <<'JS'

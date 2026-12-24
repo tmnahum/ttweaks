@@ -8,6 +8,7 @@ const { join } = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { setTimeout: delay } = require("node:timers/promises");
 const { clip, player, startStream } = require("./media.cjs");
+const testContent = require("./content.cjs");
 const withFirefox = require("./firefox-driver.cjs");
 
 const folder = mkdtempSync(join(tmpdir(), "ttweaks-firefox-"));
@@ -376,8 +377,9 @@ async function test(ff) {
     { type: "scroll", origin: indicator, x: 0, y: 0, deltaX: 0, deltaY: -120 }
   ] }] });
   await rate(1.1);
-  await click(await control("seekEnd"));
-  await at(12.9);
+  assert(await run(button => button.disabled, await control("seekEnd")));
+  await run(button => button.click(), await control("seekEnd"));
+  assert(await run(() => document.querySelector("video").currentTime < 1));
   console.log("On-player controls, double-click, drag, custom keyboard and wheel shortcuts passed");
   if (await run(() => typeof document.querySelector("video").requestPictureInPicture === "function")) {
     await run(() => { document.querySelector("video").disablePictureInPicture = true; });
@@ -594,6 +596,8 @@ async function test(ff) {
   await rate(1);
   assert.equal(await run(() => window.moves), 0);
   console.log("Live catch-up, temporary speed, manual override and native YouTube controls passed");
+
+  await testContent({ visit, run, wait, rate, press });
 
   const openPrivate = async () => {
     await focus(panel);

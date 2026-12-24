@@ -67,6 +67,19 @@
           </label>
         </section>
         <section>
+          <h2>Content awareness</h2>
+          <label class="preference">
+            <input id="youtubeSpeedByType" type="checkbox">
+            <span>Separate speeds on YouTube<small>Remember a different speed for regular videos, Shorts, music videos and livestreams.</small>
+              <small id="typeHint" hidden></small>
+            </span>
+          </label>
+          <label class="preference">
+            <input id="liveOnlyButton" type="checkbox">
+            <span>Use ▶▶ only on livestreams<small>On all sites, disable the button on recordings. The shortcut still skips to the end.</small></span>
+          </label>
+        </section>
+        <section>
           <h2>Controller visibility</h2>
           <p id="visibilityShortcut">Use <kbd>W</kbd> to show or hide the controller. Your choice is saved.</p>
           <p id="unassignedVisibility" hidden>Assign a Show/hide controller shortcut to save a visibility choice.</p>
@@ -150,7 +163,12 @@
       </details>
       <details>
         <summary>Which speed will a new video use?</summary>
-        <p>A site rule with a speed takes priority when you open a page. Otherwise, Per site uses the last speed you chose on that site. Global uses one speed across sites. With no saved speed or remembering off, the site chooses. Changes carry over as new players load on the same page.</p>
+        <p>A site rule with a speed takes priority when you open a page. Otherwise, Per site uses the last speed you chose on that site. Global uses one speed across sites. Turn off Remember playback speed to let the site choose when there’s no rule.</p>
+        <p>With Separate speeds on YouTube, hover over the speed to see the video type. Regular videos keep your previous YouTube speed. Other types start at 1× until you choose a speed for each one. YouTube’s category and player metadata identify music videos. Livestreams take priority over Shorts, and Shorts take priority over music. Replays count as recordings.</p>
+      </details>
+      <details>
+        <summary>Why is the ▶▶ button dimmed?</summary>
+        <p>By default, ▶▶ catches up on a playing livestream. Some players don’t report that they’re live. Turn off Use ▶▶ only on livestreams to let the button skip to the end when no stream is detected. The Catch up / seek to end shortcut (<kbd>G</kbd> by default) works either way.</p>
       </details>
       <details>
         <summary>How do I keep the controller visible?</summary>
