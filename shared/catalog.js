@@ -36,7 +36,10 @@ const ttweaks = {
       description: "Open the current page in another service or redirect selected domains automatically.",
       enabled: false,
       page: "open-in/index.html",
-      pageLabel: "Manage buttons"
+      pageLabel: "Manage buttons",
+      settings: {
+        monochrome: { label: "Monochrome icons", default: false }
+      }
     },
     keymint: {
       site: "All sites",

@@ -7,7 +7,7 @@ The toolbar can display them without contacting the sites.
 | --- | --- |
 | Wayback Machine | [Internet Archive](https://web-static.archive.org/_static/images/archive.ico) |
 | archive.ph | [archive.ph](https://archive.ph/favicon.ico) |
-| Old Reddit | [Reddit](https://old.reddit.com/favicon.ico) |
+| Old Reddit | [Classic Snoo from Reddit’s archived source](https://github.com/reddit-archive/reddit/blob/master/r2/r2/public/static/favicon.ico) |
 | shitter.privacy2026.st | [shitter.privacy2026.st](https://shitter.privacy2026.st/favicon-32x32.png) |
 | Google Translate | [Google](https://www.gstatic.com/translate/favicon.ico) |
 | Kagi Translate | [Kagi](https://translate.kagi.com/icons/favicon-96x96.png) |

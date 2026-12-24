@@ -94,3 +94,14 @@ details > p { margin: 0 0 6px; overflow-wrap: anywhere; }
 .scopes label:hover span { background: var(--card); }
 .scopes input:checked + span { background: var(--accent); color: var(--card); }
 .scopes input:focus-visible + span { outline: 2px solid currentColor; outline-offset: 1px; }
+.site-outline {
+  width: 22px;
+  height: 22px;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.mark .site-outline { width: 19px; height: 19px; }
+img.monochrome { filter: grayscale(1); }

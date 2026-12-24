@@ -64,14 +64,14 @@ async function removeOverlay(tabId) {
   }
 }
 
-function showDestinations({ tabId, page }, { enabled, rules, icons }) {
+function showDestinations({ tabId, page }, { enabled, rules, icons, monochrome }) {
   destinations.replaceChildren();
   if (!enabled || !page) return;
   for (const rule of rules) {
     const target = openIn.destination(rule, page);
     if (!target) continue;
     const button = element(destinations, "button");
-    siteIcons.render(button, rule, icons);
+    siteIcons.render(button, rule, icons, monochrome);
     button.title += "\n" + target.href;
     button.addEventListener("click", async () => {
       try {

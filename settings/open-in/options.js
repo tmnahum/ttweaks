@@ -1,5 +1,6 @@
 const $ = selector => document.querySelector(selector);
 const power = $("#enabled");
+const monochrome = $("#monochrome");
 const form = $("form");
 const preset = $("#preset");
 const nameInput = $("#name");
@@ -69,7 +70,7 @@ function preview() {
   domains.setCustomValidity(!rule.domains ? "Use domain names like example.com, without paths or protocols."
     : automatic.checked && !rule.domains.length ? "Choose at least one domain for automatic redirects." : "");
   buttonPreview.hidden = !rule.name;
-  if (rule.name) siteIcons.render(buttonPreview, rule, icons);
+  if (rule.name) siteIcons.render(buttonPreview, rule, icons, monochrome.checked);
   const hint = $("#icon-hint");
   hint.hidden = !rule.iconOnly || !valid || !!siteIcons.source(rule, icons);
   if (!hint.hidden) hint.textContent = "Saving fetches the favicon from " + valid.hostname +
@@ -171,7 +172,7 @@ function renderList() {
     const row = $("#button-row").content.firstElementChild.cloneNode(true);
     row.dataset.id = rule.id;
     row.setAttribute("aria-current", rule.id === editing);
-    siteIcons.render(row.querySelector(".mark"), { ...rule, iconOnly: true }, icons);
+    siteIcons.render(row.querySelector(".mark"), { ...rule, iconOnly: true }, icons, monochrome.checked);
     row.querySelector("h3").textContent = rule.name;
     row.querySelector("p").textContent = [rule.automatic && "Automatic", rule.iconOnly && "Icon only",
       rule.domains.join(", ") || "All websites", rule.pattern].filter(Boolean).join(" · ");
@@ -227,21 +228,26 @@ form.addEventListener("submit", async event => {
   }
 });
 
-power.addEventListener("change", async () => {
-  try {
-    await ttweaks.storage.local.set({ "website.openIn.enabled": power.checked });
-    status("Saved");
-  } catch {
-    power.checked = !power.checked;
-    status("Couldn’t save changes", true);
-  }
-});
+for (const [control, setting] of [[power, "enabled"], [monochrome, "monochrome"]]) {
+  control.addEventListener("change", async () => {
+    try {
+      await ttweaks.storage.local.set({ ["website.openIn." + setting]: control.checked });
+      status("Saved");
+    } catch {
+      control.checked = !control.checked;
+      status("Couldn’t save changes", true);
+    }
+  });
+}
 
 ttweaks.observe("website.openIn", values => {
   power.checked = values.enabled;
+  monochrome.checked = values.monochrome;
+  monochrome.disabled = false;
   $("#paused").hidden = values.enabled;
   rules = values.rules;
   icons = values.icons;
+  preview();
   renderList();
   if (editing && !rules.some(rule => rule.id === editing)) edit();
   power.disabled = save.disabled = false;

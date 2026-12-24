@@ -28,10 +28,10 @@ async function testCodes(page, popup) {
   assert.equal(overlay.width, key.width);
   assert.equal(overlay.height, key.height);
   assert.equal(overlay.y, key.y);
-  assert(overlay.x + overlay.width < key.x);
+  assert(key.x + key.width < overlay.x);
   const row = await popup.locator("#shortcuts").boundingBox();
   assert.equal(key.y, (await icon.boundingBox()).y);
-  assert.equal(key.x + key.width, row.x + row.width);
+  assert.equal(overlay.x + overlay.width, row.x + row.width);
   assert.equal(await shortcut.locator("svg").count(), 1);
   await overlayToggle.uncheck();
   await openIn.uncheck();
@@ -312,6 +312,22 @@ async function testOpenIn(browser, page, popup) {
 
   await visit("https://www.reddit.com/r/test/");
   await on.check();
+  await button("Old Reddit").locator("img").waitFor();
+  assert.deepEqual(await popup.locator("#destinations button").evaluateAll(buttons =>
+    buttons.map(button => button.ariaLabel)), ["Open in Old Reddit", "Open in archive.ph", "Open in Kagi Translate"]);
+  assert.match(await button("Old Reddit").locator("img").getAttribute("src"), /old\.reddit\.com\.ico$/);
+  const monochrome = popup.getByLabel("Monochrome icons");
+  await monochrome.check();
+  await button("Old Reddit").locator("svg").waitFor();
+  assert.equal(await popup.locator("#destinations svg").count(), 3);
+  await visit("https://www.reddit.com/r/test/");
+  assert(await monochrome.isChecked());
+  await monochrome.uncheck();
+  await button("Old Reddit").locator("img").waitFor();
+  // Start the custom list tests with a single saved Wayback shortcut.
+  await popup.evaluate(() => chrome.storage.local.set({
+    "website.openIn.rules": [{ id: "wayback", ...openIn.presets[0], iconOnly: true }]
+  }));
   await button("Wayback Machine").locator("img").waitFor();
   const path = "/r/test/comments/one/a%20word?sort=new&lang=fr#two";
   const source = "https://www.reddit.com" + path;
@@ -339,6 +355,11 @@ async function testOpenIn(browser, page, popup) {
     await manager.waitForFunction(() => !document.querySelector("#name").value);
   };
   assert(await power.isChecked());
+  await manager.locator("#monochrome").check();
+  await manager.locator("#buttons .site-outline").first().waitFor();
+  await button("Wayback Machine").locator("svg").waitFor();
+  await manager.locator("#monochrome").uncheck();
+  await button("Wayback Machine").locator("img").waitFor();
   assert(await iconOnly.isChecked());
   assert(await manager.evaluate(async () => {
     for (const rule of openIn.presets) {

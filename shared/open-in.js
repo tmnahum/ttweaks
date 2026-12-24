@@ -157,6 +157,17 @@ const openIn = (() => {
     return target;
   }
 
-  const defaults = { rules: [{ id: "wayback", ...presets[0], iconOnly: true }], icons: {} };
+  const defaults = {
+    rules: [
+      ["old-reddit", "Old Reddit"],
+      ["shitter", "shitter.privacy2026.st"],
+      ["apple-maps", "Apple Maps"],
+      ["archive", "archive.ph"],
+      ["kagi", "Kagi Translate"]
+    ].map(([id, name]) => ({
+      ...presets.find(preset => preset.name === name), id, enabled: true, iconOnly: true
+    })),
+    icons: {}
+  };
   return { presets, defaults, parseDomains, parsePattern, templateOrigin, expand, applies, destination };
 })();

@@ -125,7 +125,7 @@ async function test(ff) {
   await click("#toggle-all");
   await consent(false);
   await wait(() => document.querySelector("#toggle-all").textContent === "Disable all");
-  assert.equal(await run(() => document.querySelectorAll('main [role="switch"]:checked').length), 4);
+  assert.equal(await run(() => document.querySelectorAll('main [role="switch"]:checked').length), 5);
   await loadPanel();
   await click("#toggle-all");
   await wait(() => document.querySelector("#toggle-all").textContent === "Enable all");
@@ -133,7 +133,7 @@ async function test(ff) {
   await click("#toggle-all");
   await consent(true);
   await wait(() => document.querySelector("#toggle-all").textContent === "Disable all");
-  assert.equal(await run(() => document.querySelectorAll('main [role="switch"]:checked').length), 5);
+  assert.equal(await run(() => document.querySelectorAll('main [role="switch"]:checked').length), 6);
   const tab = (await call("/window/new", { type: "tab" })).handle;
   const save = async changes => {
     await focus(panel);
@@ -258,6 +258,13 @@ async function test(ff) {
   await focus(panel);
   await go(settings + "open-in/index.html");
   await wait(() => document.querySelector("#save:enabled"));
+  assert.deepEqual(await run(() => [...document.querySelectorAll("#buttons h3")].map(h => h.textContent)),
+    ["Old Reddit", "shitter.privacy2026.st", "Apple Maps", "archive.ph", "Kagi Translate"]);
+  await run(() => browser.storage.local.set({
+    "website.openIn.rules": [{ id: "wayback", name: "Wayback Machine", domains: [],
+      template: "https://web.archive.org/web/*/%s", iconOnly: true }]
+  }));
+  await wait(() => document.querySelectorAll("#buttons li").length === 1);
   await click("#enabled");
   const selectPreset = value => run(value => {
     const preset = document.querySelector("#preset");
