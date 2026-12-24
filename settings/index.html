@@ -17,9 +17,23 @@
     <p></p>
     <article>
       <div id="site-switches"></div>
-      <button id="open-vault" hidden>Open 2FA vault</button>
-      <button id="remove-overlay" hidden>Remove overlay</button>
-      <div id="destinations"></div>
+      <div id="shortcuts">
+        <div id="destinations"></div>
+        <button id="remove-overlay" class="icon-only" aria-label="Remove overlay" title="Remove overlay" hidden>
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="4" width="20" height="16" rx="3"/>
+            <path d="m9 9 6 6m0-6-6 6"/>
+          </svg>
+        </button>
+        <button id="open-vault" class="icon-only" aria-label="Open 2FA vault" title="Open 2FA vault" hidden>
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10.5 10.5a6 6 0 1 1 3 3L11 16H8v3H5v2H2v-2z"/>
+            <circle cx="17" cy="7" r="1.5" fill="currentColor" stroke="none"/>
+          </svg>
+        </button>
+      </div>
     </article>
   </details>
   <main></main>

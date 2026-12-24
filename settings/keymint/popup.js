@@ -27,6 +27,7 @@ async function refresh() {
     view("gate");
     $("gate-title").textContent = exists ? "Unlock your vault" : "A home for your codes";
     $("unlock-button").textContent = exists ? "Unlock vault" : "Create encrypted vault";
+    $("restore").hidden = exists;
     $("confirm-label").hidden = exists;
     $("confirm").required = !exists;
     return;
@@ -165,6 +166,14 @@ $("auto-lock").onchange = () =>
       select.disabled = false;
     }
   });
+$("backup").onclick = () => run(async () => {
+  const vault = await request("backup");
+  const link = document.createElement("a");
+  link.download = "keymint-" + new Date().toISOString().slice(0, 10) + ".json";
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(vault)], { type: "application/json" }));
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+});
 $("lock").onclick = () =>
   run(async () => {
     await request("lock");

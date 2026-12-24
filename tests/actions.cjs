@@ -15,6 +15,26 @@ async function testCodes(page, popup) {
   const shortcut = popup.getByRole("button", { name: "Open 2FA vault" });
   assert(!await shortcut.isVisible());
   await toggle.check();
+  const openIn = popup.getByRole("switch", { name: "Open in", exact: true });
+  await openIn.check();
+  const icon = popup.locator("#destinations button").first();
+  await icon.waitFor();
+  const overlayToggle = popup.getByRole("switch", { name: "Behind the Overlay", exact: true });
+  await overlayToggle.check();
+  const remove = popup.getByRole("button", { name: "Remove overlay", exact: true });
+  await remove.waitFor();
+  const overlay = await remove.boundingBox();
+  const key = await shortcut.boundingBox();
+  assert.equal(overlay.width, key.width);
+  assert.equal(overlay.height, key.height);
+  assert.equal(overlay.y, key.y);
+  assert(overlay.x + overlay.width < key.x);
+  const row = await popup.locator("#shortcuts").boundingBox();
+  assert.equal(key.y, (await icon.boundingBox()).y);
+  assert.equal(key.x + key.width, row.x + row.width);
+  assert.equal(await shortcut.locator("svg").count(), 1);
+  await overlayToggle.uncheck();
+  await openIn.uncheck();
   await shortcut.click();
   await popup.locator("#password").fill("disposable test password");
   await popup.locator("#confirm").fill("disposable test password");
@@ -27,6 +47,29 @@ async function testCodes(page, popup) {
   await popup.locator("#save").click();
   await popup.locator(".code").waitFor();
   await page.waitForFunction(() => /^\d{6}$/.test(document.querySelector("input").value));
+  const downloading = popup.waitForEvent("download");
+  await popup.locator("#backup").click();
+  const file = await (await downloading).path();
+  const encrypted = require("node:fs").readFileSync(file, "utf8");
+  assert(!encrypted.includes("JBSWY3DPEHPK3PXP"));
+  assert(!encrypted.includes("reddit.com"));
+  // Simulate a new installation in the disposable test profile.
+  await popup.evaluate(async () => {
+    await chrome.storage.session.remove("keymint.session");
+    await chrome.storage.local.remove(["keymint.vault", "keymint.origins"]);
+  });
+  await popup.reload();
+  await popup.locator("#restore").waitFor();
+  await popup.goto(settings + "keymint/restore.html");
+  await popup.locator('[type="file"]').setInputFiles(file);
+  await popup.locator('[type="password"]').fill("wrong password");
+  await popup.locator("button").click();
+  await popup.getByText(/Incorrect password/).waitFor();
+  await popup.locator('[type="password"]').fill("disposable test password");
+  await popup.locator("button").click();
+  await popup.locator(".code").waitFor();
+  assert.equal(await popup.locator(".card select").inputValue(), "auto");
+  assert.equal(await popup.locator(".site").textContent(), new URL(page.url()).origin);
   const importer = await popup.context().newPage();
   await importer.goto(settings + "keymint/import.html");
   const uri = "otpauth://totp/Test?secret=GEZDGNBVGY3TQOJQ&issuer=login.test";
@@ -330,7 +373,7 @@ async function testOpenIn(browser, page, popup) {
   }
   await button("Old Reddit").waitFor();
   assert.equal(await section.getByRole("button").count(), 3);
-  const squares = await section.locator(".icon-only").evaluateAll(icons => icons.map(button => {
+  const squares = await section.locator("#destinations .icon-only").evaluateAll(icons => icons.map(button => {
     const { width, height, y } = button.getBoundingClientRect();
     return { width, height, y, text: button.textContent, title: button.title };
   }));

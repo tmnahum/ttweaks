@@ -27,7 +27,8 @@
     const internal = ["popup.html", "import.html"].some(
       (page) => sender.url === browser.runtime.getURL("settings/keymint/" + page),
     );
-    if (!internal && !["matches", "code"].includes(m.type)) throw Error("Not permitted.");
+    const restoring = m.type === "restore" && sender.url === browser.runtime.getURL("settings/keymint/restore.html");
+    if (!internal && !restoring && !["matches", "code"].includes(m.type)) throw Error("Not permitted.");
     if (!(await browser.storage.local.get("keymint.enabled"))["keymint.enabled"])
       throw Error("2FA codes are disabled.");
     const state = await vaultState();
@@ -43,12 +44,26 @@
       await browser.storage.local.set({ "keymint.autoLockMinutes": m.minutes });
       return true;
     }
-    if (m.type === "unlock") {
+    if (m.type === "restore" && !restoring) throw Error("Not permitted.");
+    if (restoring && state.vault) throw Error("A vault already exists. Restore requires a fresh installation.");
+    if (m.type === "unlock" || restoring) {
       if (typeof m.password !== "string" || m.password.length < 10)
         throw Error("Use a password of at least 10 characters.");
-      const salt = state.vault?.salt || K.b64(crypto.getRandomValues(new Uint8Array(16)));
+      const backup = restoring ? m.backup : null;
+      if (restoring && (backup?.version !== 1 || typeof backup.data !== "string" ||
+          typeof backup.iv !== "string" || typeof backup.salt !== "string" || !/^[A-Za-z0-9+/]{22}==$/.test(backup.salt)))
+        throw Error("Choose an encrypted Keymint backup.");
+      const salt = backup?.salt || state.vault?.salt || K.b64(crypto.getRandomValues(new Uint8Array(16)));
       const key = await K.derive(m.password, salt);
-      if (state.vault) {
+      if (restoring) {
+        let accounts;
+        try {
+          accounts = (await K.open(backup, key)).map(K.account);
+        } catch {
+          throw Error("Incorrect password or damaged backup. No accounts were saved.");
+        }
+        await save(accounts, { session: { key }, vault: { salt } });
+      } else if (state.vault) {
         try {
           await K.open(state.vault, key);
         } catch {
@@ -69,6 +84,7 @@
       if (m.type === "matches") return { locked: true, accounts: [] };
       throw Error("Unlock the 2FA vault in ttweaks first.");
     }
+    if (m.type === "backup") return state.vault;
     let accounts = state.accounts;
     if (!internal) {
       if (sender.frameId !== 0 || !sender.tab || !sender.url) throw Error("Top-level pages only.");

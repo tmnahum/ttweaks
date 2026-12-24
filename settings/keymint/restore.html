@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Restore Keymint · ttweaks</title>
+  <link rel="stylesheet" href="popup.css">
+  <script defer src="restore.js"></script>
+</head>
+<body>
+  <header><h1>Restore Keymint</h1><a href="popup.html">Back to vault</a></header>
+  <main>
+    <p>Choose your encrypted Keymint backup and enter the password you used when you saved it.
+      Restoring also reactivates automatic filling on previously approved websites.</p>
+    <form>
+      <label>Backup file<input type="file" required accept=".json,application/json"></label>
+      <label>Vault password<input type="password" required minlength="10" autocomplete="current-password"></label>
+      <button class="primary">Restore vault</button>
+    </form>
+    <p role="status" id="notice"></p>
+  </main>
+</body>
+</html>

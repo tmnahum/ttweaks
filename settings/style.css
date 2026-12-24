@@ -47,12 +47,14 @@ details > p { margin: 0 0 6px; overflow-wrap: anywhere; }
 #website label { font-size: 14px; font-weight: 600; margin: 0; }
 #website label:not([hidden]) ~ label { margin-top: 10px; }
 #website article { display: grid; gap: 8px; }
-#destinations { display: flex; flex-wrap: wrap; gap: 7px; }
+#shortcuts { display: flex; justify-content: flex-end; align-items: flex-start; gap: 7px; }
+#shortcuts:not(:has(button:not([hidden]))) { display: none; }
+#destinations { display: flex; flex: 1; min-width: 0; flex-wrap: wrap; gap: 7px; }
 #destinations button { width: 100%; }
 #site-switches:not(:has(label:not([hidden]))), #destinations:empty { display: none; }
 #website button { min-height: 34px; font-size: 13px; overflow-wrap: anywhere; }
 #destinations button:not(.icon-only)::after { content: " ↗" / ""; }
-#destinations button.icon-only, #button-preview.icon-only {
+#shortcuts button.icon-only:not([hidden]), #button-preview.icon-only {
   box-sizing: border-box;
   width: 40px;
   height: 40px;
@@ -65,7 +67,7 @@ details > p { margin: 0 0 6px; overflow-wrap: anywhere; }
   font-size: 16px;
   background: var(--card);
 }
-#destinations button.icon-only:hover, #destinations button.icon-only:focus-visible {
+#shortcuts button.icon-only:hover, #shortcuts button.icon-only:focus-visible {
   background: color-mix(in srgb, var(--accent) 8%, var(--card));
   border-color: var(--accent);
   color: var(--accent);

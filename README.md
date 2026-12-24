@@ -60,6 +60,13 @@ Keymint vault password, then use **Add** to enter a Base32 setup key or an
 Keymint extension has separate storage. Keep your original setup keys and
 recovery codes until you’ve verified each account. There’s no password reset.
 
+Before uninstalling, unlock the vault and choose **Download encrypted backup**.
+Keep the file outside the extension directory and update it after account changes.
+On a fresh installation enable **2FA codes**, open the vault and select
+**Restore encrypted backup** before creating a new vault. Use the password
+from when the file was saved. This restores accounts, websites and filling
+modes. Set your preferred auto-lock duration again.
+
 Use **Import** in the unlocked vault to review a Proton Authenticator
 plain-text JSON export, a list of `otpauth://totp/` links (one per line), or
 a JSON array of accounts with `name`, Base32 `secret` and optional `website`,

@@ -52,6 +52,7 @@
         <p id="auto-lock-help" class="hint">
           Applies from your next unlock. A browser restart or the Lock button always locks your vault.
         </p>
+        <a id="restore" href="restore.html" target="_blank" rel="noopener" hidden>Restore encrypted backup</a>
         <p class="hint">Keep your original recovery codes: there is no password reset.</p>
       </section>
       <section id="vault" hidden>
@@ -67,6 +68,8 @@
         </div>
         <input id="search" type="search" aria-label="Search accounts" placeholder="Search your accounts" />
         <div id="accounts"></div>
+        <button id="backup">Download encrypted backup</button>
+        <p class="hint">Save a new copy after changes and before uninstalling. Restore with your vault password.</p>
         <p class="hint">Codes refresh automatically. Filling never submits a form.</p>
       </section>
       <section id="editor" hidden>
