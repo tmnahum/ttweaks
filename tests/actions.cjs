@@ -37,8 +37,10 @@ async function testCodes(page, popup) {
   await importer.getByText("Review accounts").click();
   await importer.getByText("Import selected").click();
   await importer.getByText(/1 imported · 1 duplicates/).waitFor();
+  await importer.route("https://login.test/", route => route.fulfill({
+    contentType: "text/html", body: '<input autocomplete="one-time-code">'
+  }));
   await importer.goto("https://login.test/");
-  await importer.setContent('<input autocomplete="one-time-code">');
   await importer.waitForFunction(() => /^\d{6}$/.test(document.querySelector("input").value));
   await importer.close();
   await page.bringToFront();
