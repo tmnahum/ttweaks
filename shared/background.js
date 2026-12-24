@@ -1,6 +1,30 @@
 // Firefox loads the background scripts in manifest order.
 if (typeof importScripts === "function") importScripts("../tweaks/videospeed/private.js");
 
+const browsingAllowed = () => !runtime.getManifest().browser_specific_settings?.gecko ||
+  browser.permissions.contains({ data_collection: ["browsingActivity"] });
+
+// Stop chained rules (A → B → A) and sites that immediately send visitors
+// back. A different article on A should still work. Keep this only in memory.
+const redirects = new Map();
+async function allowRedirect(sender, destination) {
+  if (!await browsingAllowed()) return false;
+  const tabId = sender.tab.id;
+  const recent = redirects.get(tabId);
+  if (recent && (recent.destination === new URL(sender.url).hostname || recent.source === sender.url)) return false;
+  const entry = { source: sender.url, destination };
+  redirects.set(tabId, entry);
+  setTimeout(() => {
+    if (redirects.get(tabId) === entry) redirects.delete(tabId);
+  }, 5000);
+  return true;
+}
+runtime.onMessage.addListener((message, sender, respond) => {
+  if (message?.type !== "website.redirect" || !sender.tab || sender.frameId !== 0) return;
+  allowRedirect(sender, message.destination).then(respond, () => respond(false));
+  return true;
+});
+
 // Route embedded documents to the top frame without requesting tab URLs.
 runtime.onMessage.addListener((message, sender, respond) => {
   if (message?.type !== "website.topHost" || !sender.tab) return;

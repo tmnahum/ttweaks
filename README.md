@@ -4,8 +4,9 @@ A collection of small website tweaks for Chrome and Firefox. Click the toolbar
 icon or open the extension’s options page to manage tweaks by site. All tweaks
 start off. **Enable all** sets Dark mode and Hide tab counts to **Per website**
 and turns on the other tweaks. **Disable all** turns everything off.
-Both buttons preserve your website choices. Changes
-are saved locally in the browser profile and applied to open tabs immediately.
+Both buttons preserve your website choices and Open in buttons. Changes
+are saved locally in the browser profile. Automatic redirects take effect
+on the next page load. Other settings apply to open tabs immediately.
 Reload existing site tabs once after installing or reloading the extension.
 
 ## Install
@@ -50,6 +51,51 @@ The extension stores your selected hostnames locally.
 - **Hide tab counts** removes a leading count such as `(12)` from a tab title
   as the site updates it. Counts elsewhere in the title stay visible. Turning
   it off restores the latest title supplied by the site.
+
+### Buttons in This website
+
+Under **All sites**, turn on either tool to add its buttons to the top of
+the toolbar popup. Both tools start off and work on HTTP and HTTPS pages.
+
+**Behind the Overlay** adds **Remove overlay**. Click it once to dismiss
+a blocking popup and restore scrolling and clicks. It handles dialogs,
+backdrops and Reddit's sign-up and app prompts, including mobile scroll
+locks. On Reddit it also checks briefly for prompts that reappear.
+It only runs when clicked. Reload the page to undo a removal. It can only
+reveal content already loaded on the page.
+
+**Open in** starts with a **Wayback Machine** button. Choose **Manage
+buttons** to add, edit, reorder, turn off or delete buttons. The presets
+include Wayback Machine, archive.ph, Old Reddit, shitter.privacy2026.st
+for X and Twitter, Google Translate and github.dev. A manual button opens
+the destination in a new tab.
+
+For a custom button, enter a name and an HTTP or HTTPS URL template. The
+editor previews the destination using a sample address. Use one or more
+placeholders after the destination host.
+
+| Placeholder | Value | Example template |
+| --- | --- | --- |
+| `%s` | Full page URL | `https://web.archive.org/web/*/%s` |
+| `%u` | URL encoded for a query parameter | `https://reader.example/?url=%u` |
+| `%p` | Path starting with `/`, including query and fragment | `https://old.reddit.com%p` |
+| `%h` | Hostname | `https://lookup.example/?host=%h` |
+
+Leave **Show on domains** blank for all websites, or list domains separated
+by commas. Each domain includes its subdomains. Buttons skip their own
+destination host and pages with usernames or passwords in the URL.
+
+**Redirect automatically** requires at least one source domain. For example,
+choose Old Reddit, check the box and save to open Reddit links on
+`old.reddit.com` in the same tab. The first matching automatic rule wins on
+each new top-level page load. Redirects skip embedded frames and avoid
+immediate loops. Turning off Open in pauses all buttons and redirects.
+
+Only choose destinations you trust. The URL sent to the destination can
+contain private query parameters or fragments. Firefox asks for optional
+browsing activity access when you save an automatic redirect. Revoking
+that permission turns redirects back into manual buttons and disables
+Return YouTube Dislike.
 
 ### Other tweaks
 
@@ -217,7 +263,9 @@ or build step is required to install either downloaded ZIP.
 Run `node tests/live.cjs` to replay delivery timing and jitter without a browser.
 With `playwright-core` available to Node.js and `CHROME_PATH` set to a
 Chromium binary that supports unpacked extensions, run `node tests/website.cjs`,
-`node tests/youtube.cjs` and `node tests/videospeed.cjs`. The last test uses
+`node tests/actions.cjs`, `node tests/youtube.cjs` and `node tests/videospeed.cjs`.
+The actions suite covers Reddit-style dialogs, mobile swipes, custom buttons
+and redirect loops. The last test uses
 FFmpeg with libvpx to create temporary fixed-rate and variable-rate videos. Set `FFMPEG` if the executable
 is outside your PATH. The tests use local fixtures and temporary profiles.
 The controller test enables incognito access only in its temporary profile
@@ -245,7 +293,8 @@ browser recommendations and archive contents. It also accepts `CHROME_PATH`.
    Reserve the name `enabled` for the main switch. Set `perSite: true` to
    use the three-way selector and a switch for the current website.
    **Enable all** selects **Per website** for these tweaks. Set `page` to a path
-   relative to `settings/` to link to a dedicated settings page.
+   relative to `settings/` and `pageLabel` to the link text for a dedicated
+   settings page.
 2. Create a script under `tweaks/<site>/`. For example, a tweak with a
    boolean `compact` setting could use the following lifecycle.
 

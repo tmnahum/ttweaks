@@ -5,6 +5,7 @@
   <title>ttweaks settings</title>
   <link rel="stylesheet" href="style.css">
   <script defer src="../shared/catalog.js"></script>
+  <script defer src="../shared/open-in.js"></script>
   <script defer src="panel.js"></script>
 </head>
 <body>
@@ -12,7 +13,11 @@
   <details id="website" open hidden>
     <summary><h2>This website</h2></summary>
     <p></p>
-    <article></article>
+    <article>
+      <div id="site-switches"></div>
+      <button id="remove-overlay" hidden>Remove overlay</button>
+      <div id="destinations"></div>
+    </article>
   </details>
   <main></main>
 </body>

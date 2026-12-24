@@ -1,7 +1,27 @@
-// The popup only needs the hostname of the tab where this script is running.
 (globalThis.browser ?? chrome).runtime.onMessage.addListener((message, sender, respond) => {
   if (message?.type === "website.hostname") respond(location.hostname);
+  if (message?.type === "website.url") respond(location.href);
 });
+
+// This script runs only in the top frame. Check once per navigation so
+// changing a setting never sends an already open tab somewhere else.
+async function redirect() {
+  const page = new URL(location.href);
+  const settings = await ttweaks.storage.local.get(["website.openIn.enabled", "website.openIn.rules"]);
+  const rules = settings["website.openIn.rules"];
+  if (!settings["website.openIn.enabled"] || !Array.isArray(rules)) return;
+  for (const rule of rules) {
+    if (!rule?.automatic || !rule.domains?.length) continue;
+    const target = openIn.destination(rule, page);
+    if (!target) continue;
+    const allowed = await (globalThis.browser ?? chrome).runtime.sendMessage({
+      type: "website.redirect", destination: target.hostname
+    });
+    if (allowed && location.href === page.href) location.replace(target.href);
+    return;
+  }
+}
+redirect().catch(console.error);
 
 let titleEnabled = false;
 let notificationsHidden = false;

@@ -32,7 +32,7 @@
     },
     {
       "matches": ["http://*/*", "https://*/*"],
-      "js": ["tweaks/website/website.js"],
+      "js": ["shared/open-in.js", "tweaks/website/website.js"],
       "run_at": "document_start"
     },
     {

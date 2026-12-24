@@ -1,7 +1,7 @@
 const ttweaks = {
   storage: globalThis.browser?.storage ?? chrome.storage,
 
-  get dislikePermission() {
+  get browsingPermission() {
     return globalThis.browser?.runtime?.getManifest().browser_specific_settings?.gecko
       ? { data_collection: ["browsingActivity"] } : null;
   },
@@ -21,12 +21,27 @@ const ttweaks = {
       description: "Remove counts like (12) from the start of tab titles.",
       enabled: false
     },
+    "website.overlay": {
+      site: "All sites",
+      title: "Behind the Overlay",
+      description: "Show a Remove overlay button in This website to dismiss popups and restore scrolling.",
+      enabled: false
+    },
+    "website.openIn": {
+      site: "All sites",
+      title: "Open in",
+      description: "Open the current page in another service or redirect selected domains automatically.",
+      enabled: false,
+      page: "open-in/index.html",
+      pageLabel: "Manage buttons"
+    },
     videospeed: {
       site: "All sites",
       title: "Video Speed Controller",
       description: "Control video and audio playback with shortcuts and an on-screen speed indicator.",
       enabled: false,
-      page: "videospeed/index.html"
+      page: "videospeed/index.html",
+      pageLabel: "Controller settings"
     },
     "youtube.related": {
       site: "YouTube",

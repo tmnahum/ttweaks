@@ -45,7 +45,7 @@ async function test() {
     await settings.goto("chrome-extension://" + id + "/settings/index.html");
     assert.deepEqual(await settings.locator("main details[open] summary").allTextContents(), ["All sites", "YouTube"]);
     await settings.getByText("YouTube", { exact: true }).click();
-    assert.equal(await settings.getByRole("switch").count(), 1);
+    assert.equal(await settings.getByRole("switch").count(), 3);
     await settings.getByText("YouTube", { exact: true }).click();
     const enabled = settings.getByRole("switch", { name: "Collapse related videos", exact: true });
     const initial = settings.getByLabel("When opening a video");
@@ -233,7 +233,7 @@ async function test() {
     await enabled.check();
     await settings.getByRole("button", { name: "Enable all" }).click();
     await settings.getByRole("button", { name: "Disable all" }).waitFor();
-    assert.equal(await settings.getByRole("switch", { checked: true }).count(), 3);
+    assert.equal(await settings.getByRole("switch", { checked: true }).count(), 5);
     assert(await settings.locator('[name="website.title"][value="site"]').isChecked());
     assert(await settings.locator('[name="website.dark"][value="site"]').isChecked());
     await settings.getByRole("button", { name: "Disable all" }).click();

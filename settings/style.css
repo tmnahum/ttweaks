@@ -46,6 +46,10 @@ details > p { margin: 0 0 6px; overflow-wrap: anywhere; }
 #website label[hidden] { display: none; }
 #website label { font-size: 14px; font-weight: 600; margin: 0; }
 #website label:not([hidden]) ~ label { margin-top: 10px; }
+#website article, #destinations { display: grid; gap: 8px; }
+#site-switches:not(:has(label:not([hidden]))), #destinations:empty { display: none; }
+#website button { min-height: 34px; font-size: 13px; overflow-wrap: anywhere; }
+#destinations button::after { content: " ↗" / ""; }
 .scopes {
   display: grid;
   grid-template-columns: 1fr 1.6fr 1fr;

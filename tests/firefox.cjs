@@ -41,6 +41,17 @@ function route(url, request) {
       </script><iframe src="https://widget.test/"></iframe>` };
   }
   if (url.hostname === "widget.test") return { body: "<!doctype html><p>Embedded page</p>" };
+  if (url.hostname === "old.reddit.com") return { body: "<!doctype html><main>Old Reddit</main>" };
+  if (url.hostname === "www.reddit.com") {
+    return { body: `<!doctype html><style>.rpl-scroll-lock { overflow:hidden }</style>
+      <body class="rpl-scroll-lock"><main inert style="height:2000px">Comments</main>
+      <rpl-dialog-sheet id="desktop-dynamic-upsell"></rpl-dialog-sheet>
+      <script>
+        const root = document.querySelector("rpl-dialog-sheet").attachShadow({mode:"closed"});
+        root.innerHTML = '<dialog id="desktop-dynamic-upsell-dialog">Join Reddit</dialog>';
+        root.querySelector("dialog").showModal();
+      </script>` };
+  }
   if (url.href.startsWith(watch)) {
     return { body: `<!doctype html><title>(3) YouTube</title>
       <ytd-notification-topbar-button-renderer>Bell <span id="notification-count">3</span></ytd-notification-topbar-button-renderer>
@@ -79,7 +90,7 @@ async function test(ff) {
     await wait(() => document.querySelector("#toggle-all:enabled"));
   };
   await loadPanel();
-  assert.equal(await run(() => document.querySelectorAll("main article").length), 5);
+  assert.equal(await run(() => document.querySelectorAll("main article").length), 7);
   assert.equal(await run(() => document.querySelectorAll('[role="switch"]:checked').length), 0);
   assert.deepEqual(await run(async () => (await browser.permissions.getAll()).data_collection), []);
 
@@ -105,7 +116,7 @@ async function test(ff) {
   await click("#toggle-all");
   await consent(false);
   await wait(() => document.querySelector("#toggle-all").textContent === "Disable all");
-  assert.equal(await run(() => document.querySelectorAll('main [role="switch"]:checked').length), 2);
+  assert.equal(await run(() => document.querySelectorAll('main [role="switch"]:checked').length), 4);
   await loadPanel();
   await click("#toggle-all");
   await wait(() => document.querySelector("#toggle-all").textContent === "Enable all");
@@ -113,7 +124,7 @@ async function test(ff) {
   await click("#toggle-all");
   await consent(true);
   await wait(() => document.querySelector("#toggle-all").textContent === "Disable all");
-  assert.equal(await run(() => document.querySelectorAll('main [role="switch"]:checked').length), 3);
+  assert.equal(await run(() => document.querySelectorAll('main [role="switch"]:checked').length), 5);
   const tab = (await call("/window/new", { type: "tab" })).handle;
   const save = async changes => {
     await focus(panel);
@@ -231,6 +242,56 @@ async function test(ff) {
   assert.equal(lookups.length, 2);
   await save({ "youtube.dislikes.enabled": false, "youtube.related.enabled": false });
   console.log("YouTube filters, bell, title, dislike counts, Shorts, request privacy and revocation passed");
+
+  // Saving a redirect is a separate opt-in. Denying or revoking the
+  // optional permission must still leave manual website actions usable.
+  const reddit = "https://www.reddit.com/r/test/?sort=new#comments";
+  await focus(panel);
+  await go(settings + "open-in/index.html");
+  await wait(() => document.querySelector("#save:enabled"));
+  await click("#enabled");
+  await run(() => {
+    const preset = document.querySelector("#preset");
+    preset.value = "Old Reddit";
+    preset.dispatchEvent(new Event("change"));
+  });
+  await click("#automatic");
+  await click("#save");
+  await consent(false);
+  await wait(() => document.querySelector(".feedback .error"));
+  assert.equal(await run(() => document.querySelectorAll("#buttons li").length), 1);
+  await click("#save");
+  await consent(true);
+  await wait(() => document.querySelectorAll("#buttons li").length === 2);
+  await focus(tab);
+  await go(reddit);
+  await wait(() => document.querySelector("main")?.textContent === "Old Reddit");
+  assert.equal(await call("/url"), reddit.replace("www.", "old."));
+  await focus(panel);
+  await run(() => browser.permissions.remove({ data_collection: ["browsingActivity"] }));
+  await wait(() => !document.querySelector("#buttons").textContent.includes("Automatic"));
+  await save({ "website.overlay.enabled": true });
+  await go(reddit);
+  await wait(() => document.querySelector("main")?.inert);
+  await focus(panel);
+  const redditPanel = await run(async url => {
+    const [site] = await browser.tabs.query({ url });
+    await browser.tabs.update(site.id, { active: true });
+    return (await browser.tabs.create({ active: false, url: browser.runtime.getURL("settings/index.html") })).id;
+  }, "https://www.reddit.com/*");
+  await wait(() => browser.extension.getViews({ type: "tab" }).some(view =>
+    view.document.querySelector("#destinations")?.textContent.includes("Old Reddit")));
+  await run(() => browser.extension.getViews({ type: "tab" }).find(view =>
+    view.document.querySelector("#destinations")?.textContent.includes("Old Reddit"))
+    .document.querySelector("#remove-overlay").click());
+  await wait(() => browser.extension.getViews({ type: "tab" }).some(view =>
+    view.document.querySelector('[role="status"]')?.textContent === "Overlay removed"));
+  await run(id => browser.tabs.remove(id), redditPanel);
+  await save({ "website.openIn.enabled": false, "website.overlay.enabled": false });
+  assert(await run(() => !document.querySelector("rpl-dialog-sheet") && !document.querySelector("main").inert &&
+    getComputedStyle(document.body).overflowY !== "hidden"));
+  console.log("Firefox redirect consent, revocation, manual buttons and Reddit overlay removal passed");
+
   // Use Firefox's real permissions UI in the disposable profile.
   await go("about:addons");
   const addon = 'addon-card[addon-id="ttweaks@local"] .addon-name-link';

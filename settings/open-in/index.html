@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open in · ttweaks</title>
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="options.css">
+  <script defer src="../../shared/catalog.js"></script>
+  <script defer src="../../shared/open-in.js"></script>
+  <script defer src="options.js"></script>
+</head>
+<body>
+  <header>
+    <div>
+      <a href="../index.html">← ttweaks</a>
+      <h1>Open in</h1>
+    </div>
+    <label>Enabled <input id="enabled" type="checkbox" role="switch" disabled></label>
+  </header>
+  <p>Buttons appear under <strong>This website</strong> and open the current page in a new tab.</p>
+  <p id="paused" hidden>Open in is off. Enable it to show buttons and use saved redirects.</p>
+  <div class="feedback">
+    <span role="status"></span>
+    <button id="undo" hidden>Undo</button>
+  </div>
+  <main>
+    <section aria-labelledby="list-title">
+      <h2 id="list-title">Your buttons</h2>
+      <p>Use the arrows to reorder buttons. The first matching automatic redirect wins.</p>
+      <ol id="buttons"></ol>
+      <p id="empty" hidden>Choose a preset or create a custom button to get started.</p>
+    </section>
+    <form aria-labelledby="editor-title">
+      <h2 id="editor-title">New button</h2>
+      <label for="preset">Preset</label>
+      <select id="preset"><option value="">Custom</option></select>
+
+      <label for="name">Button name</label>
+      <div class="name"><span>Open in</span><input type="text" id="name" placeholder="Wayback Machine" required></div>
+
+      <label for="template">URL template</label>
+      <input type="text" id="template" placeholder="https://web.archive.org/web/*/%s"
+        spellcheck="false" autocapitalize="none" required aria-describedby="tokens">
+      <p id="tokens"><code>%s</code> full URL · <code>%u</code> encoded URL · <code>%h</code> hostname<br>
+        <code>%p</code> path starting with /, including the query and fragment</p>
+
+      <label for="domains">Show on domains</label>
+      <input type="text" id="domains" placeholder="All websites" spellcheck="false"
+        autocapitalize="none" aria-describedby="domain-hint">
+      <p id="domain-hint">Separate domains with commas. Each includes its subdomains. Leave blank for all websites.</p>
+
+      <label class="auto"><input type="checkbox" id="automatic"> Redirect automatically</label>
+      <p>Requires at least one domain. New visits open the destination in the current tab. Only use services you trust with the URL, including private links or tokens.</p>
+      <div id="example" hidden>
+        <small></small>
+        <output for="template domains"></output>
+      </div>
+      <div class="actions">
+        <button type="submit" id="save" disabled>Add button</button>
+        <button type="button" id="cancel" hidden>Cancel</button>
+      </div>
+    </form>
+  </main>
+  <template id="button-row">
+    <li>
+      <div class="heading">
+        <h3></h3>
+        <input type="checkbox" role="switch">
+      </div>
+      <p></p>
+      <div class="actions">
+        <button class="edit">Edit</button>
+        <button class="delete">Delete</button>
+        <button class="up">↑</button>
+        <button class="down">↓</button>
+      </div>
+    </li>
+  </template>
+</body>
+</html>

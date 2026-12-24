@@ -1,18 +1,23 @@
 // Firefox exposes permissions in extension pages, not in content scripts.
-// Check again before each lookup, including for profiles upgraded with the
-// old switch already enabled, and stop active observers if consent is revoked.
-const dislikePermission = { data_collection: ["browsingActivity"] };
-const canLookUpDislikes = () => browser.permissions.contains(dislikePermission);
-const disableDislikes = () => browser.storage.local.set({ "youtube.dislikes.enabled": false });
+// Preserve manual buttons if the user revokes browsing activity access.
+async function disableAutomaticSharing() {
+  const saved = await browser.storage.local.get("website.openIn.rules");
+  const rules = saved["website.openIn.rules"];
+  const changes = { "youtube.dislikes.enabled": false };
+  if (rules?.some(rule => rule.automatic)) {
+    changes["website.openIn.rules"] = rules.map(rule => ({ ...rule, automatic: false }));
+  }
+  await browser.storage.local.set(changes);
+}
 
 browser.runtime.onMessage.addListener(message => {
-  if (message?.type === "youtube.dislikes.allowed") return canLookUpDislikes();
+  if (message?.type === "youtube.dislikes.allowed") return browsingAllowed();
 });
 
 browser.permissions.onRemoved.addListener(removed => {
-  if (removed.data_collection?.includes("browsingActivity")) disableDislikes();
+  if (removed.data_collection?.includes("browsingActivity")) disableAutomaticSharing();
 });
 
 browser.runtime.onInstalled.addListener(async () => {
-  if (!await canLookUpDislikes()) disableDislikes();
+  if (!await browsingAllowed()) disableAutomaticSharing();
 });

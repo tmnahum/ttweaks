@@ -1,11 +1,14 @@
 const statusLine = document.querySelector('[role="status"]');
 const sites = new Map();
 const website = document.querySelector("#website");
+const overlay = document.querySelector("#remove-overlay");
+const destinations = document.querySelector("#destinations");
+const { tabs, scripting } = globalThis.browser ?? chrome;
 const toggleAll = document.querySelector("#toggle-all");
 const ids = Object.keys(ttweaks.catalog);
 const enabledIds = new Set();
-const { dislikePermission } = ttweaks;
-let hasConsent = !dislikePermission;
+const { browsingPermission } = ttweaks;
+let hasConsent = !browsingPermission;
 
 // After a declined lookup, the user can still turn everything else off
 // in one click, including when they reopen the toolbar panel.
@@ -13,25 +16,71 @@ const allEnabled = () => ids.every(id => enabledIds.has(id) || (id === "youtube.
 const updateToggleAll = () => { toggleAll.textContent = allEnabled() ? "Disable all" : "Enable all"; };
 
 async function syncConsent() {
-  hasConsent = await browser.permissions.contains(dislikePermission);
+  hasConsent = await browser.permissions.contains(browsingPermission);
   updateToggleAll();
 }
 
 // Request Firefox's optional data permission directly from the user's click.
 // Chromium has no equivalent prompt. Both builds keep lookups off by default.
 function allowDislikes() {
-  return !dislikePermission || browser.permissions.request(dislikePermission);
+  return !browsingPermission || browser.permissions.request(browsingPermission);
+}
+
+async function tabURL(tab) {
+  const url = tab.url || await tabs.sendMessage(tab.id, { type: "website.url" }, { frameId: 0 });
+  return /^https?:/.test(url) ? new URL(url) : null;
 }
 
 async function currentWebsite() {
-  const { tabs } = globalThis.browser ?? chrome;
   try {
     const [tab] = await tabs.query({ active: true, currentWindow: true });
-    if (tab.url && /^https?:/.test(tab.url)) return new URL(tab.url).hostname;
-    return await tabs.sendMessage(tab.id, { type: "website.hostname" }, { frameId: 0 });
+    const page = await tabURL(tab);
+    if (page) return { tabId: tab.id, page };
   } catch {
     // The standalone options page and restricted tabs have no content script.
-    return null;
+  }
+  return {};
+}
+
+function showWebsite(reopen) {
+  website.hidden = !website.querySelector("label:not([hidden]), button:not([hidden])");
+  if (reopen) website.open = true;
+}
+
+async function removeOverlay(tabId) {
+  overlay.disabled = true;
+  try {
+    const [frame] = await scripting.executeScript({
+      target: { tabId }, files: ["/tweaks/website/overlay.js"]
+    });
+    if (typeof frame?.result !== "boolean") throw new Error();
+    statusLine.textContent = frame.result ? "Overlay removed" : "No overlay found";
+  } catch {
+    statusLine.textContent = "Can’t access page";
+  } finally {
+    overlay.disabled = false;
+  }
+}
+
+function showDestinations({ tabId, page }, { enabled, rules }) {
+  destinations.replaceChildren();
+  if (!enabled || !page) return;
+  for (const rule of rules) {
+    const target = openIn.destination(rule, page);
+    if (!target) continue;
+    const button = element(destinations, "button", "Open in " + rule.name);
+    button.title = target.href;
+    button.addEventListener("click", async () => {
+      try {
+        // The site may have changed its path since the popup opened.
+        const url = await tabURL(await tabs.get(tabId));
+        const next = url && openIn.destination(rule, url);
+        if (!next) throw new Error();
+        await tabs.create({ url: next.href });
+      } catch {
+        statusLine.textContent = "Couldn’t open page";
+      }
+    });
   }
 }
 
@@ -71,7 +120,8 @@ function addSwitch(parent, label, accessibleName) {
   return toggle;
 }
 
-function addTweak(id, tweak, hostname) {
+function addTweak(id, tweak, site) {
+  const hostname = site.page?.hostname;
   if (!sites.has(tweak.site)) {
     const section = element(document.querySelector("main"), "details");
     section.open = true;
@@ -101,7 +151,7 @@ function addTweak(id, tweak, hostname) {
   let siteSwitch;
   if (tweak.perSite) {
     element(card, "h3", tweak.title);
-    siteSwitch = addSwitch(website.querySelector("article"), tweak.title,
+    siteSwitch = addSwitch(website.querySelector("#site-switches"), tweak.title,
       hostname ? tweak.title + " on " + hostname : tweak.title);
     siteSwitch.parentElement.hidden = true;
     siteSwitch.addEventListener("change", () => {
@@ -137,7 +187,7 @@ function addTweak(id, tweak, hostname) {
     link.rel = "noreferrer";
   }
   if (tweak.page) {
-    const link = element(card, "a", "Controller settings");
+    const link = element(card, "a", tweak.pageLabel);
     link.href = tweak.page;
     link.target = "_blank";
     link.rel = "noopener";
@@ -168,8 +218,13 @@ function addTweak(id, tweak, hostname) {
       siteSwitch.disabled = !hostname;
       siteSwitch.checked = Boolean(hostname) && ttweaks.siteChoice(values, hostname);
       siteSwitch.parentElement.hidden = values.scope !== "site";
-      website.hidden = !website.querySelector("label:not([hidden])");
-      if (values.scope === "site" && current?.scope !== "site") website.open = true;
+      showWebsite(values.scope === "site" && current?.scope !== "site");
+    } else if (id === "website.overlay") {
+      overlay.hidden = !values.enabled;
+      showWebsite(values.enabled && !current?.enabled);
+    } else if (id === "website.openIn") {
+      showDestinations(site, values);
+      showWebsite(values.enabled && !current?.enabled);
     }
     current = values;
     if (tweak.perSite ? values.scope !== "off" : values.enabled) enabledIds.add(id);
@@ -187,18 +242,20 @@ function addTweak(id, tweak, hostname) {
     const name = Object.keys(controls).find(key => controls[key] === target);
     save(name, target.type === "checkbox" ? target.checked : target.value);
   });
-  return ttweaks.observe(id, render);
+  return ttweaks.observe(id, render, id === "website.openIn" ? openIn.defaults : {});
 }
 
-currentWebsite().then(async hostname => {
-  if (dislikePermission) {
+currentWebsite().then(async site => {
+  if (browsingPermission) {
     browser.permissions.onAdded.addListener(syncConsent);
     browser.permissions.onRemoved.addListener(syncConsent);
     await syncConsent();
   }
-  website.querySelector("p").textContent = hostname ||
-    "Open ttweaks from the toolbar on a website to change these switches.";
-  await Promise.all(ids.map(id => addTweak(id, ttweaks.catalog[id], hostname)));
+  website.querySelector("p").textContent = site.page?.hostname ||
+    "Open ttweaks from the toolbar on a website to use these controls.";
+  overlay.disabled = !site.page;
+  overlay.addEventListener("click", () => removeOverlay(site.tabId));
+  await Promise.all(ids.map(id => addTweak(id, ttweaks.catalog[id], site)));
   toggleAll.disabled = false;
 }).catch(() => {
   statusLine.textContent = "Couldn’t load settings";

@@ -45,7 +45,7 @@ function watchDislikes() {
   async function load(current) {
     const timeout = setTimeout(() => current.controller.abort(), 10000);
     try {
-      if (ttweaks.dislikePermission && !await browser.runtime.sendMessage({ type: "youtube.dislikes.allowed" })) return;
+      if (ttweaks.browsingPermission && !await browser.runtime.sendMessage({ type: "youtube.dislikes.allowed" })) return;
       const response = await fetch("https://returnyoutubedislikeapi.com/votes?videoId=" + current.id, {
         credentials: "omit", referrerPolicy: "no-referrer", signal: current.controller.signal
       });
