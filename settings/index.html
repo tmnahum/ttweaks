@@ -8,6 +8,8 @@
   <script defer src="../shared/map-links.js"></script>
   <script defer src="../shared/open-in.js"></script>
   <script defer src="site-icons.js"></script>
+  <script defer src="../shared/notes.js"></script>
+  <script defer src="notes.js"></script>
   <script defer src="panel.js"></script>
 </head>
 <body>
@@ -22,6 +24,12 @@
   <details id="page" open hidden>
     <summary><h2>This page</h2></summary>
     <article>
+      <button id="add-note" hidden>+ Add note</button>
+      <select id="note-scope" aria-label="Save note for" hidden>
+        <option value="page">This page</option>
+        <option value="website">This website</option>
+      </select>
+      <textarea class="note" id="page-note" aria-label="Page note" rows="2" hidden></textarea>
       <div id="shortcuts">
         <div id="destinations"></div>
         <div id="page-actions">
@@ -53,6 +61,7 @@
     <summary><h2>This website</h2></summary>
     <p></p>
     <article>
+      <textarea class="note" id="website-note" aria-label="Website note" rows="2" hidden></textarea>
       <div id="site-switches"></div>
     </article>
   </details>

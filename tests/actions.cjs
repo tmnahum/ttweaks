@@ -6,6 +6,59 @@ const path = process.cwd();
 const id = require("node:crypto").createHash("sha256").update(path).digest("hex")
   .slice(0, 32).replace(/./g, digit => String.fromCharCode(97 + parseInt(digit, 16)));
 const settings = "chrome-extension://" + id + "/settings/";
+async function testNotes(page, popup) {
+  const toggle = popup.getByRole("switch", { name: "Notes", exact: true });
+  const add = popup.locator("#add-note");
+  const editor = popup.locator("#page-note");
+  const site = popup.locator("#website-note");
+  const badge = text => popup.waitForFunction(async expected => {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    return await chrome.action.getBadgeText({ tabId: tab.id }) === expected;
+  }, text);
+  await toggle.check();
+  const qr = popup.getByRole("switch", { name: "QR code generator" });
+  await qr.check();
+  await popup.locator("#open-qr").waitFor();
+  const button = await add.boundingBox();
+  const shortcuts = await popup.locator("#shortcuts").boundingBox();
+  assert.equal(button.width, shortcuts.width);
+  assert(button.y + button.height <= shortcuts.y);
+  await qr.uncheck();
+  await add.click();
+  await editor.fill("Site-wide");
+  await popup.selectOption("#note-scope", "website");
+  await site.waitFor();
+  await site.blur();
+  await add.click();
+  await editor.fill("Line one\nLine two");
+  await badge("N");
+  assert.deepEqual(await popup.evaluate(() => chrome.action.getBadgeBackgroundColor({})),
+    [102, 102, 102, 255]);
+  await page.evaluate(() => history.pushState(null, "", "?utm_source=test"));
+  await popup.reload();
+  await editor.waitFor();
+  assert.equal(await editor.inputValue(), "Line one\nLine two");
+  assert.equal(await site.inputValue(), "Site-wide");
+  assert(!await add.isVisible());
+  await page.evaluate(() => history.pushState(null, "", "?article=2"));
+  await editor.waitFor({ state: "hidden" });
+  await site.waitFor();
+  await site.fill("");
+  await badge("");
+  await page.evaluate(() => history.pushState(null, "", location.pathname));
+  await badge("N");
+  await editor.waitFor();
+  await toggle.uncheck();
+  await badge("");
+  await toggle.check();
+  await editor.waitFor();
+  await editor.fill("");
+  await badge("");
+  await toggle.uncheck();
+  await popup.locator("#page").waitFor({ state: "hidden" });
+  console.log("Note scopes, tracking parameters, navigation, deletion and badges passed");
+}
+
 
 async function testQR(page, popup) {
   const toggle = popup.getByRole("switch", { name: "QR code generator" });
@@ -983,6 +1036,7 @@ async function test() {
     await popup.goto(settings + "index.html");
     await popup.locator("#toggle-all:enabled").waitFor();
     assert(!await popup.locator("#page").isVisible());
+    await testNotes(page, popup);
     await testQR(page, popup);
     await testVolume(page, popup);
     await testCodes(page, popup);

@@ -77,6 +77,20 @@ The extension stores your selected hostnames locally.
   as the site updates it. Counts elsewhere in the title stay visible. Turning
   it off restores the latest title supplied by the site.
 
+### Notes
+
+Enable **Notes** under **All sites**, then click **+ Add note** in **This page**.
+Choose **This page** for the current URL or **This website** for the exact
+hostname across pages. When one already has a note, Add note opens the other.
+Page matching ignores common tracking parameters such as `utm_source` and
+`fbclid`, but keeps other query parameters and fragments.
+
+A gray N on the toolbar icon indicates a matching note. Both notes appear in
+their respective sections, ready to edit. Changes save as you type. Clear
+the text to delete a note. Turning Notes off hides notes without deleting them.
+Notes and their matching URLs or hostnames are stored as plain text in the
+local browser profile. Avoid storing secrets.
+
 ### QR code generator
 
 Turn on **QR code generator** under **All sites**, then click the QR icon in

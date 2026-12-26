@@ -56,6 +56,12 @@ const ttweaks = {
         monochrome: { label: "Monochrome icons", default: true }
       }
     },
+    "website.notes": {
+      site: "All sites",
+      title: "Notes",
+      description: "Save plain text for a page or website on this device. A gray N on the toolbar icon marks matching notes.",
+      enabled: false
+    },
     "website.qr": {
       site: "All sites",
       title: "QR code generator",

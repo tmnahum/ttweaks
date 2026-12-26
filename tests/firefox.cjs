@@ -99,7 +99,7 @@ async function test(ff) {
     await wait(() => document.querySelector("#toggle-all:enabled"));
   };
   await loadPanel();
-  assert.equal(await run(() => document.querySelectorAll("main article").length), 10);
+  assert.equal(await run(() => document.querySelectorAll("main article").length), 11);
   assert.equal(await run(() => document.querySelectorAll('[role="switch"]:checked').length), 0);
   assert.deepEqual(await run(async () => (await browser.permissions.getAll()).data_collection), []);
 
@@ -125,7 +125,7 @@ async function test(ff) {
   await click("#toggle-all");
   await consent(false);
   await wait(() => document.querySelector("#toggle-all").textContent === "Disable all");
-  assert.equal(await run(() => document.querySelectorAll('main [role="switch"]:checked').length), 6);
+  assert.equal(await run(() => document.querySelectorAll('main [role="switch"]:checked').length), 7);
   await loadPanel();
   await click("#toggle-all");
   await wait(() => document.querySelector("#toggle-all").textContent === "Enable all");
@@ -133,7 +133,7 @@ async function test(ff) {
   await click("#toggle-all");
   await consent(true);
   await wait(() => document.querySelector("#toggle-all").textContent === "Disable all");
-  assert.equal(await run(() => document.querySelectorAll('main [role="switch"]:checked').length), 7);
+  assert.equal(await run(() => document.querySelectorAll('main [role="switch"]:checked').length), 8);
   const tab = (await call("/window/new", { type: "tab" })).handle;
   const save = async changes => {
     await focus(panel);
@@ -157,6 +157,14 @@ async function test(ff) {
     const { document: doc } = browser.extension.getViews({ type: "tab" }).find(view =>
       view.document.querySelector('#website input[aria-label="Dark mode on mail.test"]'));
     for (const toggle of doc.querySelectorAll("#website input")) toggle.click();
+    doc.querySelector("#add-note").click();
+    const note = doc.querySelector("#page-note");
+    note.value = "Inbox reminder";
+    note.dispatchEvent(new Event("input"));
+  });
+  await wait(async () => {
+    const [site] = await browser.tabs.query({ url: "https://mail.test/*" });
+    return await browser.action.getBadgeText({ tabId: site.id }) === "N";
   });
   await wait(async () => (await browser.scripting.getRegisteredContentScripts({ ids: ["ttweaks-dark-start"] }))
     .some(script => script.matches.includes("*://mail.test/*")));

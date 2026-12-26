@@ -49,7 +49,7 @@ async function currentWebsite() {
 }
 
 function showSection(section, reopen) {
-  section.hidden = !section.querySelector("label:not([hidden]), button:not([hidden])");
+  section.hidden = !section.querySelector("select:not([hidden]), textarea:not([hidden]), label:not([hidden]), button:not([hidden])");
   if (reopen) section.open = true;
   if (section === pageSection) sizePopup();
 }
@@ -408,6 +408,8 @@ async function addTweak(id, tweak, site) {
       siteSwitch.checked = Boolean(hostname) && ttweaks.siteChoice(values, hostname);
       siteSwitch.parentElement.hidden = values.scope !== "site";
       showSection(website, values.scope === "site" && current?.scope !== "site");
+    } else if (id === "website.notes") {
+      loadNotes(site.page?.href, values.enabled);
     } else if (id === "website.qr") {
       qr.hidden = !values.enabled || !site.page;
       showSection(pageSection, !qr.hidden && !current?.enabled);
@@ -473,6 +475,9 @@ currentWebsite().then(async site => {
       statusLine.textContent = "Couldn’t open QR code";
     }
   });
+  if (site.page) tabs.onUpdated.addListener((id, change) => {
+    if (id === site.tabId && change.url && currentNotes) loadNotes(change.url, true);
+  });
   overlay.disabled = !site.page;
   overlay.addEventListener("click", () => removeOverlay(site.tabId));
   await Promise.all(ids.map(id => addTweak(id, ttweaks.catalog[id], site)));
@@ -523,7 +528,7 @@ async function volumeControl(card, tabId) {
       scope = values.scope;
       row.remove();
       if (scope === "global") card.append(row);
-      if (scope === "tab" && tabId != null) pageSection.querySelector("#shortcuts").before(row);
+      if (scope === "tab" && tabId != null) addNote.before(row);
     }
     const level = scope === "global" ? values.level : tabLevel;
     slider.value = level > 100 ? 100 + (level - 100) / 4 : level;

@@ -1,5 +1,5 @@
 // Firefox loads the background scripts in manifest order.
-if (typeof importScripts === "function") importScripts("../tweaks/videospeed/private.js",
+if (typeof importScripts === "function") importScripts("notes.js", "../tweaks/videospeed/private.js",
   "../tweaks/keymint/core.js", "../tweaks/keymint/background.js");
 
 const browsingAllowed = () => !runtime.getManifest().browser_specific_settings?.gecko ||
@@ -91,4 +91,42 @@ storage.onChanged.addListener((changes, area) => {
     tabs.sendMessage(id, { type: "volume.set", level: change.newValue ?? 100 })
       .catch(() => {}); // Closed or navigating.
   }
+});
+
+const { action } = globalThis.browser ?? chrome;
+const badgeUpdates = new Map();
+async function updateNoteBadge(tabId) {
+  const request = {};
+  badgeUpdates.set(tabId, request);
+  try {
+    const tab = await tabs.get(tabId);
+    const notes = noteKeys(tab.url);
+    const names = notes ? Object.values(notes) : [];
+    const saved = await storage.local.get(["website.notes.enabled", ...names]);
+    if (badgeUpdates.get(tabId) !== request) return;
+    const visible = saved["website.notes.enabled"] && names.some(name => saved[name]);
+    await action.setBadgeText({ tabId, text: visible ? "N" : "" });
+  } catch {
+    // A tab may close during the lookup.
+  } finally {
+    if (badgeUpdates.get(tabId) === request) badgeUpdates.delete(tabId);
+  }
+}
+
+async function refreshNoteBadges() {
+  await action.setBadgeBackgroundColor({ color: "#666666" });
+  for (const tab of await tabs.query({})) updateNoteBadge(tab.id);
+}
+runtime.onInstalled.addListener(refreshNoteBadges);
+runtime.onStartup.addListener(refreshNoteBadges);
+tabs.onActivated.addListener(({ tabId }) => updateNoteBadge(tabId));
+tabs.onUpdated.addListener((id, change) => {
+  if (change.url || change.status === "complete") updateNoteBadge(id);
+});
+storage.onChanged.addListener((changes, area) => {
+  if (area !== "local") return;
+  // Editing a nonempty note doesn't change any indicators.
+  if (Object.entries(changes).some(([key, change]) =>
+    (key === "website.notes.enabled" || key.startsWith("note.")) &&
+    Boolean(change.oldValue) !== Boolean(change.newValue))) refreshNoteBadges();
 });
