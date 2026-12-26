@@ -468,18 +468,17 @@ async function testOpenIn(browser, page, popup) {
 
   await visit("https://www.reddit.com/r/test/");
   await on.check();
-  await button("Old Reddit").locator("img").waitFor();
+  await button("Old Reddit").locator("svg").waitFor();
   assert.deepEqual(await popup.locator("#destinations button").evaluateAll(buttons =>
     buttons.map(button => button.ariaLabel)), ["Open in Old Reddit", "Open in archive.ph", "Open in Kagi Translate"]);
-  assert.match(await button("Old Reddit").locator("img").getAttribute("src"), /old\.reddit\.com\.ico$/);
   const monochrome = popup.getByLabel("Monochrome icons");
-  await monochrome.check();
-  await button("Old Reddit").locator("svg").waitFor();
-  assert.equal(await popup.locator("#destinations svg").count(), 3);
-  await visit("https://www.reddit.com/r/test/");
   assert(await monochrome.isChecked());
+  assert.equal(await popup.locator("#destinations svg").count(), 3);
   await monochrome.uncheck();
   await button("Old Reddit").locator("img").waitFor();
+  await visit("https://www.reddit.com/r/test/");
+  assert.equal(await monochrome.isChecked(), false);
+  assert.match(await button("Old Reddit").locator("img").getAttribute("src"), /old\.reddit\.com\.ico$/);
   // Start the custom list tests with a single saved Wayback shortcut.
   await popup.evaluate(() => chrome.storage.local.set({
     "website.openIn.rules": [{ id: "wayback", ...openIn.presets[0], iconOnly: true }]

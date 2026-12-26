@@ -129,8 +129,8 @@ outside the page. Uncheck this option to keep just the manual button.
 
 **Open in** starts with five icon-only shortcuts in order — Old Reddit,
 shitter.privacy2026.st, Apple Maps, archive.ph and Kagi Translate.
-Only shortcuts that match the current page appear. Turn on **Monochrome
-icons** to use theme-colored outlines for presets and grayscale custom favicons. Choose **Manage
+Only shortcuts that match the current page appear. **Monochrome icons** is on
+by default and uses theme-colored outlines for presets and grayscale custom favicons. Choose **Manage
 buttons** to add, edit, reorder, turn off or delete buttons. Clicking a
 button opens its destination in a new tab. Presets include Wayback Machine,
 archive.ph, Old Reddit, shitter.privacy2026.st for X and Twitter, github.dev,

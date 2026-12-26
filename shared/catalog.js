@@ -52,7 +52,7 @@ const ttweaks = {
       page: "open-in/index.html",
       pageLabel: "Manage buttons",
       settings: {
-        monochrome: { label: "Monochrome icons", default: false }
+        monochrome: { label: "Monochrome icons", default: true }
       }
     },
     keymint: {
