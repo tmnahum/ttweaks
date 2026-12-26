@@ -6,7 +6,7 @@ const qr = document.querySelector("#open-qr");
 const vault = document.querySelector("#open-vault");
 vault.addEventListener("click", () => location.href = ttweaks.catalog.keymint.page);
 const overlay = document.querySelector("#remove-overlay");
-const markdown = document.querySelector("#copy-markdown");
+const shortcuts = document.querySelector("#shortcuts");
 const destinations = document.querySelector("#destinations");
 const { tabs, scripting } = globalThis.browser ?? chrome;
 const toggleAll = document.querySelector("#toggle-all");
@@ -51,6 +51,7 @@ async function currentWebsite() {
 function showSection(section, reopen) {
   section.hidden = !section.querySelector("label:not([hidden]), button:not([hidden])");
   if (reopen) section.open = true;
+  if (section === pageSection) sizePopup();
 }
 
 async function removeOverlay(tabId) {
@@ -181,7 +182,18 @@ async function publicationURL(endpoint) {
   return url;
 }
 
-async function copyMarkdown(tabId) {
+function sizePopup() {
+  // Measure a single row before allowing wrapping at the popup width limit.
+  shortcuts.style.width = "max-content";
+  const width = Math.ceil(shortcuts.getBoundingClientRect().width);
+  shortcuts.style.width = "";
+  const inset = pageSection.offsetWidth - shortcuts.offsetWidth;
+  document.body.style.minWidth = width ? `clamp(340px, ${width + inset}px, 740px)` : "";
+}
+
+pageSection.addEventListener("toggle", sizePopup);
+
+async function copyMarkdown(tabId, markdown) {
   markdown.disabled = true;
   try {
     const [frame] = await scripting.executeScript({
@@ -202,7 +214,8 @@ async function copyMarkdown(tabId) {
 }
 
 let destinationVersion = 0;
-async function showDestinations({ tabId, page }, { enabled, rules, icons, monochrome }) {
+async function showDestinations({ tabId, page }, values) {
+  const { enabled, rules, icons, monochrome } = values;
   const version = ++destinationVersion;
   destinations.replaceChildren();
   if (!enabled || !page) return;
@@ -210,7 +223,14 @@ async function showDestinations({ tabId, page }, { enabled, rules, icons, monoch
     openIn.trackService(rule, page));
   const track = needTrack && await currentTrack(tabId, page);
   if (version !== destinationVersion) return;
-  for (const rule of rules) {
+  for (const rule of openIn.buttons(values)) {
+    if (rule === openIn.markdownButton) {
+      const button = element(destinations, "button");
+      button.id = rule.id;
+      siteIcons.render(button, rule);
+      button.addEventListener("click", () => copyMarkdown(tabId, button));
+      continue;
+    }
     const target = openIn.destination(rule, page, track);
     if (!target) continue;
     const button = element(destinations, "button");
@@ -398,7 +418,6 @@ async function addTweak(id, tweak, site) {
       overlay.hidden = !values.enabled;
       showSection(pageSection, values.enabled && !current?.enabled);
     } else if (id === "website.openIn") {
-      markdown.hidden = !values.enabled || !values.markdown || !site.page;
       showDestinations(site, values);
       showSection(pageSection, values.enabled && !current?.enabled);
     }
@@ -443,7 +462,6 @@ currentWebsite().then(async site => {
   }
   website.querySelector("p").textContent = site.page?.hostname ||
     "Open ttweaks from the toolbar on a website to use these controls.";
-  markdown.addEventListener("click", () => copyMarkdown(site.tabId));
   qr.addEventListener("click", async () => {
     try {
       const url = await tabURL(await tabs.get(site.tabId));

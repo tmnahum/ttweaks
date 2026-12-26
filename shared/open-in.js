@@ -232,9 +232,18 @@ const openIn = (() => {
     return target;
   }
 
+  // Markdown participates in button ordering, but never in URL matching.
+  const markdownButton = { id: "copy-markdown", name: "Copy page as Markdown", iconOnly: true, domains: [] };
+  function buttons({ rules, markdown, markdownIndex }) {
+    const result = rules.slice();
+    if (markdown) result.splice(markdownIndex ?? result.length, 0, markdownButton);
+    return result;
+  }
+
   const defaults = {
+    markdownIndex: null,
     rules: [
-      ["old-reddit", "Old Reddit"],
+      ["redlib", "Redlib"],
       ["genius", "Genius"],
       ["shitter", "shitter.privacy2026.st"],
       ["apple-maps", "Apple Maps"],
@@ -246,5 +255,5 @@ const openIn = (() => {
     })),
     icons: {}
   };
-  return { presets, services, instances, trackService, defaults, parseDomains, parsePattern, templateOrigin, expand, applies, destination };
+  return { buttons, markdownButton, presets, services, instances, trackService, defaults, parseDomains, parsePattern, templateOrigin, expand, applies, destination };
 })();

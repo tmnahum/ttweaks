@@ -30,7 +30,7 @@ h2 { display: inline; font-size: 13px; }
 article { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 6px; }
 article > label:first-child, h3 { margin: 0; font-weight: 650; font-size: 14px; }
 article > label:first-child, #website label, .scopes label { cursor: pointer; }
-article > label + label, p + label { margin-top: 8px; font-size: 13px; }
+article > label:not(:first-child) { margin-top: 8px; font-size: 13px; }
 span, p { color: var(--muted); font-size: 13px; }
 p { margin: 2px 0 0; }
 a { color: var(--accent); white-space: nowrap; }
@@ -46,12 +46,13 @@ details > p { margin: 0 0 6px; overflow-wrap: anywhere; }
 #website label[hidden] { display: none; }
 #website label, #page label { font-size: 14px; font-weight: 600; margin: 0; }
 #website label:not([hidden]) ~ label { margin-top: 10px; }
-#page article { display: grid; gap: 8px; }
-#shortcuts { display: flex; justify-content: flex-end; align-items: flex-start; gap: 7px; }
-#shortcuts:not(:has(button:not([hidden]))) { display: none; }
-#copy-markdown { margin-right: auto; }
-#destinations { display: flex; flex: 1; min-width: 0; flex-wrap: wrap; gap: 7px; }
-#destinations button { width: 100%; }
+#page article { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+#shortcuts { display: flex; justify-content: flex-end; align-items: flex-start; gap: 40px; }
+#shortcuts:not(:has(button:not([hidden]))), #page-actions:not(:has(button:not([hidden]))) { display: none; }
+#destinations, #page-actions { display: flex; gap: 7px; }
+#page-actions { flex: none; }
+#destinations { margin-right: auto; min-width: 0; flex-wrap: wrap; }
+#destinations button { max-width: 100%; }
 #site-switches:not(:has(label:not([hidden]))), #destinations:empty { display: none; }
 #page button { min-height: 34px; font-size: 13px; overflow-wrap: anywhere; }
 #destinations button:not(.icon-only)::after { content: " ↗" / ""; }

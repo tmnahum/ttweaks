@@ -88,6 +88,13 @@ const siteIcons = (() => {
   }
 
   function render(element, rule, cache, monochrome = false) {
+    if (rule === openIn.markdownButton) {
+      element.classList.add("icon-only");
+      element.title = rule.name;
+      element.setAttribute("aria-label", rule.name);
+      element.replaceChildren(outline("M3 5h18q2 0 2 2v10q0 2-2 2H3q-2 0-2-2V7q0-2 2-2ZM5 15V9l3 4 3-4v6m6-6v6m-2-2 2 2 2-2"));
+      return;
+    }
     const name = "Open in " + rule.name;
     element.classList.toggle("icon-only", !!rule.iconOnly);
     element.setAttribute("aria-label", name);

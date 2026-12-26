@@ -259,12 +259,12 @@ async function test(ff) {
   await go(settings + "open-in/index.html");
   await wait(() => document.querySelector("#save:enabled"));
   assert.deepEqual(await run(() => [...document.querySelectorAll("#buttons h3")].map(h => h.textContent)),
-    ["Old Reddit", "Genius", "shitter.privacy2026.st", "Apple Maps", "archive.ph", "Kagi Translate", "Google discussions"]);
+    ["Redlib", "Genius", "shitter.privacy2026.st", "Apple Maps", "archive.ph", "Kagi Translate", "Google discussions", "Copy page as Markdown"]);
   await run(() => browser.storage.local.set({
     "website.openIn.rules": [{ id: "wayback", name: "Wayback Machine", domains: [],
       template: "https://web.archive.org/web/*/%s", iconOnly: true }]
   }));
-  await wait(() => document.querySelectorAll("#buttons li").length === 1);
+  await wait(() => document.querySelectorAll("#buttons li:has(.edit)").length === 1);
   await click("#enabled");
   const selectPreset = value => run(value => {
     const preset = document.querySelector("#preset");
@@ -278,25 +278,25 @@ async function test(ff) {
   await click("#save");
   await consent(false);
   await wait(() => document.querySelector(".feedback .error"));
-  assert.equal(await run(() => document.querySelectorAll("#buttons li").length), 1);
+  assert.equal(await run(() => document.querySelectorAll("#buttons li:has(.edit)").length), 1);
   await click("#save");
   await consent(true);
-  await wait(() => document.querySelectorAll("#buttons li").length === 2);
+  await wait(() => document.querySelectorAll("#buttons li:has(.edit)").length === 2);
   await selectPreset("Maps");
   assert.equal(await run(() => document.querySelector("output").textContent),
     "https://maps.apple.com/search?query=coffee&center=40.75%2C-73.98");
   await click("#automatic");
   await click("#save");
-  await wait(() => document.querySelectorAll("#buttons li").length === 3);
+  await wait(() => document.querySelectorAll("#buttons li:has(.edit)").length === 3);
   await selectPreset("Maps");
   await run(() => { const service = document.querySelector("#service"); service.value = "Google Maps"; service.dispatchEvent(new Event("change")); });
   await click("#automatic");
   await click("#save");
-  await wait(() => document.querySelectorAll("#buttons li").length === 4);
+  await wait(() => document.querySelectorAll("#buttons li:has(.edit)").length === 4);
   await selectPreset("YouTube player");
   await click("#automatic");
   await click("#save");
-  await wait(() => document.querySelectorAll("#buttons li").length === 5);
+  await wait(() => document.querySelectorAll("#buttons li:has(.edit)").length === 5);
   await focus(tab);
   await go("https://maps.apple.com/directions?destination=Park&waypoint=Cafe&waypoint=Museum&mode=walking");
   await wait(() => location.hostname === "www.google.com" && document.querySelector("main")?.textContent === "Maps");
@@ -319,7 +319,7 @@ async function test(ff) {
   assert(await run(() => document.querySelector("#icon-only").checked));
   assert.equal(faviconRequests.length, 0);
   await click("#save");
-  await wait(() => document.querySelector("#buttons li:last-child img")?.src.startsWith("data:image/png;"));
+  await wait(() => document.querySelector("#buttons li:has(.edit):nth-last-child(2) img")?.src.startsWith("data:image/png;"));
   assert.deepEqual(faviconRequests.map(request => request.url), ["https://reader.test/favicon.ico"]);
   assert(!faviconRequests[0].headers.some(h => /^(referer|cookie)$/i.test(h.name)));
   await save({ "website.overlay.enabled": true });

@@ -134,12 +134,15 @@ return after navigation, and restores scrolling on mobile. It also hides
 embedded Google One Tap popups across sites. Browser-owned prompts are
 outside the page. Uncheck this option to keep just the manual button.
 
-**Open in** puts **Copy page as Markdown** on the left of the shortcut row.
+**Open in** puts **Copy page as Markdown** last by default. While it’s enabled,
+use the arrows in **Manage buttons** to move it among the other shortcuts.
+The popup widens to fit the shortcuts. At its width limit, the left group wraps
+and the QR, vault and overlay buttons stay together on the right.
 Click it to copy the page’s visible content with headings, lists, code and
 absolute links. Conversion runs locally with [Turndown 7.2.2](https://github.com/mixmark-io/turndown)
 ([MIT license](tweaks/website/vendor/turndown/LICENSE)). Uncheck **Copy page as Markdown** to hide it.
 
-The seven default destinations are Old Reddit, Genius, shitter.privacy2026.st,
+The seven default destinations are Redlib, Genius, shitter.privacy2026.st,
 Apple Maps, archive.ph, Kagi Translate and Google discussions.
 Only shortcuts that match the current page appear. **Monochrome icons** is on
 by default and uses theme-colored outlines for presets and grayscale custom favicons. Choose **Manage

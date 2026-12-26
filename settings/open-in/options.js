@@ -214,9 +214,12 @@ $("#cancel").addEventListener("click", () => edit());
 async function store(next, message, addedIcons = {}) {
   try {
     // The icon cache never travels with the rules loaded by website scripts.
-    const changes = { "website.openIn.rules": next };
+    const index = next.indexOf(openIn.markdownButton);
+    const destinations = next.filter(rule => rule !== openIn.markdownButton);
+    const changes = { "website.openIn.rules": destinations };
+    if (index >= 0) changes["website.openIn.markdownIndex"] = index === destinations.length ? null : index;
     const cache = { ...icons, ...addedIcons };
-    const used = new Set(next.filter(rule => rule.iconOnly).map(rule => openIn.templateOrigin(rule.template)));
+    const used = new Set(destinations.filter(rule => rule.iconOnly).map(rule => openIn.templateOrigin(rule.template)));
     for (const origin of Object.keys(cache)) if (!used.has(origin)) delete cache[origin];
     if (Object.keys(addedIcons).length || Object.keys(cache).length !== Object.keys(icons).length) {
       changes["website.openIn.icons"] = cache;
@@ -258,21 +261,27 @@ function renderList() {
     const row = $("#button-row").content.firstElementChild.cloneNode(true);
     row.dataset.id = rule.id;
     row.setAttribute("aria-current", rule.id === editing);
-    siteIcons.render(row.querySelector(".mark"), { ...rule, iconOnly: true }, icons, monochrome.checked);
+    siteIcons.render(row.querySelector(".mark"), rule.iconOnly ? rule : { ...rule, iconOnly: true }, icons, monochrome.checked);
     row.querySelector("h3").textContent = rule.name;
     row.querySelector("p").textContent = [rule.automatic && "Automatic", rule.iconOnly && "Icon only",
       rule.domains.join(", ") || "All websites", rule.pattern].filter(Boolean).join(" · ");
-    const toggle = row.querySelector("input");
-    toggle.setAttribute("aria-label", "Enable " + rule.name);
-    toggle.checked = rule.enabled !== false;
-    toggle.onchange = () => store(rules.map(item =>
-      item === rule ? { ...rule, enabled: toggle.checked } : item), "Saved");
-    const change = row.querySelector(".edit");
-    change.setAttribute("aria-label", "Edit " + rule.name);
-    change.onclick = () => edit(rule);
-    const trash = row.querySelector(".delete");
-    trash.setAttribute("aria-label", "Delete " + rule.name);
-    trash.onclick = () => remove(rule, index);
+    if (rule === openIn.markdownButton) {
+      row.querySelector(".edit").remove();
+      row.querySelector(".delete").remove();
+      row.querySelector("input").remove();
+    } else {
+      const toggle = row.querySelector("input");
+      toggle.setAttribute("aria-label", "Enable " + rule.name);
+      toggle.checked = rule.enabled !== false;
+      toggle.onchange = () => store(rules.map(item =>
+        item === rule ? { ...rule, enabled: toggle.checked } : item), "Saved");
+      const change = row.querySelector(".edit");
+      change.setAttribute("aria-label", "Edit " + rule.name);
+      change.onclick = () => edit(rule);
+      const trash = row.querySelector(".delete");
+      trash.setAttribute("aria-label", "Delete " + rule.name);
+      trash.onclick = () => remove(rule, index);
+    }
     for (const [direction, offset] of [["up", -1], ["down", 1]]) {
       const button = row.querySelector("." + direction);
       button.setAttribute("aria-label", "Move " + rule.name + " " + direction);
@@ -303,7 +312,15 @@ form.addEventListener("submit", async event => {
       if (data) addedIcons[origin] = data;
     }
     if (original !== editing) return;
-    const next = original ? rules.map(item => item.id === original ? { ...item, ...rule } : item) : [...rules, rule];
+    const next = rules.slice();
+    if (original) {
+      const index = next.findIndex(item => item.id === original);
+      next[index] = { ...next[index], ...rule };
+    } else if (next.at(-1) === openIn.markdownButton) {
+      next.splice(-1, 0, rule);
+    } else {
+      next.push(rule);
+    }
     if (await store(next, original ? "Changes saved" : "Button added", addedIcons)) edit();
   } catch {
     status("Couldn’t save changes", true);
@@ -331,7 +348,7 @@ ttweaks.observe("website.openIn", values => {
   monochrome.checked = values.monochrome;
   monochrome.disabled = false;
   $("#paused").hidden = values.enabled;
-  rules = values.rules;
+  rules = openIn.buttons(values);
   icons = values.icons;
   preview();
   renderList();

@@ -213,9 +213,28 @@ async function testCodes(page, popup) {
   assert.equal(overlay.y, key.y);
   assert(key.x + key.width < overlay.x);
   const row = await popup.locator("#shortcuts").boundingBox();
+  assert(row.width > 314, "popup should widen for a crowded row");
+  const last = await popup.locator("#destinations button").last().boundingBox();
+  assert.equal(key.y, last.y);
+  assert(key.x - last.x - last.width >= key.width);
   assert.equal(key.y, (await icon.boundingBox()).y);
   assert.equal(overlay.x + overlay.width, row.x + row.width);
   assert.equal(await shortcut.locator("svg").count(), 1);
+  await popup.evaluate(() => chrome.storage.local.set({
+    "website.openIn.rules": Array.from({ length: 20 }, (_, i) => ({
+      ...openIn.presets[0], id: String(i), iconOnly: true
+    }))
+  }));
+  await popup.locator("#destinations button").nth(20).waitFor();
+  const wide = await popup.locator("#shortcuts").boundingBox();
+  assert(wide.width > row.width && wide.width < 800);
+  assert(wide.height > key.height);
+  assert.equal((await shortcut.boundingBox()).y, wide.y);
+  assert.equal((await remove.boundingBox()).y, wide.y);
+  const right = (await shortcut.boundingBox()).x;
+  assert(await popup.locator("#destinations button").evaluateAll((buttons, x) =>
+    buttons.every(button => button.getBoundingClientRect().right <= x), right - key.width));
+  await popup.evaluate(() => chrome.storage.local.remove("website.openIn.rules"));
   await overlayToggle.uncheck();
   await openIn.uncheck();
   await shortcut.click();
@@ -495,14 +514,17 @@ async function testOpenIn(browser, page, popup) {
 
   await visit("https://www.reddit.com/r/test/");
   await on.check();
-  await button("Old Reddit").locator("svg").waitFor();
+  await button("Redlib").locator("svg").waitFor();
   assert.deepEqual(await popup.locator("#destinations button").evaluateAll(buttons =>
-    buttons.map(button => button.ariaLabel)), ["Open in Old Reddit", "Open in archive.ph", "Open in Kagi Translate", "Open in Google discussions"]);
+    buttons.map(button => button.ariaLabel)), ["Open in Redlib", "Open in archive.ph", "Open in Kagi Translate", "Open in Google discussions", "Copy page as Markdown"]);
   const monochrome = popup.getByLabel("Monochrome icons");
   assert(await monochrome.isChecked());
-  assert.equal(await popup.locator("#destinations svg").count(), 4);
+  assert.equal(await popup.locator("#destinations svg").count(), 5);
   const copy = popup.locator("#copy-markdown");
-  assert((await copy.boundingBox()).x < (await button("Old Reddit").boundingBox()).x);
+  assert((await copy.boundingBox()).x > (await button("Google discussions").boundingBox()).x);
+  const labelSize = input => input.evaluate(node => getComputedStyle(node.parentElement).fontSize);
+  assert.equal(await labelSize(popup.getByRole("checkbox", { name: "Copy page as Markdown" })), await labelSize(monochrome));
+  await checkNewTab("Redlib", "https://redlib.catsarch.com/r/test/");
   await page.setContent(`<h1>Title</h1><p>Read <a href="/docs">this</a> <strong>now</strong>.</p>
     <div style="display:none">hidden</div><textarea>private</textarea><script>void 0</script>`);
   await popup.evaluate(() => { navigator.clipboard.writeText = async text => { window.copiedMarkdown = text; }; });
@@ -514,10 +536,10 @@ async function testOpenIn(browser, page, popup) {
   await copy.waitFor({ state: "hidden" });
   await checkNewTab("Google discussions", "https://www.google.com/search?q=%22https%3A%2F%2Fwww.reddit.com%2Fr%2Ftest%2F%22");
   await monochrome.uncheck();
-  await button("Old Reddit").locator("img").waitFor();
+  await button("Redlib").locator("img").waitFor();
   await visit("https://www.reddit.com/r/test/");
   assert.equal(await monochrome.isChecked(), false);
-  assert.match(await button("Old Reddit").locator("img").getAttribute("src"), /old\.reddit\.com\.ico$/);
+  assert.match(await button("Redlib").locator("img").getAttribute("src"), /redlib\.svg$/);
   await popup.route("https://genius.com/api/search/song?*", route => {
     const query = new URL(route.request().url()).searchParams.get("q");
     if (query !== "Forss Flickermood") return route.fulfill({ status: 403 });
@@ -596,6 +618,16 @@ async function testOpenIn(browser, page, popup) {
     await manager.waitForFunction(() => !document.querySelector("#name").value);
   };
   assert(await power.isChecked());
+  const markdown = row("Copy page as Markdown");
+  assert.equal(await markdown.count(), 0);
+  const markdownOption = popup.getByRole("checkbox", { name: "Copy page as Markdown" });
+  await markdownOption.check();
+  await markdown.getByRole("button", { name: "Move Copy page as Markdown up" }).click();
+  await popup.locator("#destinations #copy-markdown:first-child").waitFor();
+  await manager.reload();
+  await manager.locator("#buttons li:first-child h3").getByText("Copy page as Markdown").waitFor();
+  await markdownOption.uncheck();
+  await markdown.waitFor({ state: "detached" });
   await manager.locator("#monochrome").check();
   await manager.locator("#buttons .site-outline").first().waitFor();
   await button("Wayback Machine").locator("svg").waitFor();
