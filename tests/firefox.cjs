@@ -175,7 +175,7 @@ async function test(ff) {
   });
   await wait(async () => {
     const [site] = await browser.tabs.query({ url: "https://mail.test/*" });
-    return await browser.action.getBadgeText({ tabId: site.id }) === "N";
+    return await browser.action.getBadgeText({ tabId: site.id }) === "✎";
   });
   await wait(async () => (await browser.scripting.getRegisteredContentScripts({ ids: ["ttweaks-dark-start"] }))
     .some(script => script.matches.includes("*://mail.test/*")));

@@ -105,7 +105,7 @@ async function updateNoteBadge(tabId) {
     const saved = await storage.local.get(["website.notes.enabled", ...names]);
     if (badgeUpdates.get(tabId) !== request) return;
     const visible = saved["website.notes.enabled"] && names.some(name => saved[name]);
-    await action.setBadgeText({ tabId, text: visible ? "N" : "" });
+    await action.setBadgeText({ tabId, text: visible ? "✎" : "" });
   } catch {
     // A tab may close during the lookup.
   } finally {
@@ -114,7 +114,8 @@ async function updateNoteBadge(tabId) {
 }
 
 async function refreshNoteBadges() {
-  await action.setBadgeBackgroundColor({ color: "#f97316" });
+  await action.setBadgeBackgroundColor({ color: "#ff8a1f" });
+  await action.setBadgeTextColor?.({ color: "#291500" });
   for (const tab of await tabs.query({})) updateNoteBadge(tab.id);
 }
 const notePermissions = (globalThis.browser ?? chrome).permissions;

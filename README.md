@@ -126,7 +126,7 @@ read tab URLs and titles across the browser, including when the popup is
 closed, so it can show badges. Website notes work without it. Addresses the
 browser still withholds cannot be matched.
 
-An orange badge with an N on the toolbar icon indicates a matching note. Both notes appear in
+An orange pencil badge on the toolbar icon indicates a matching note. Both notes appear in
 their respective sections, ready to edit. Changes save as you type. Clear
 the text to delete a note. Turning Notes off hides notes without deleting them.
 Notes and their matching URLs or hostnames are stored as plain text in the
