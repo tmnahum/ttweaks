@@ -1,5 +1,6 @@
 const statusLine = document.querySelector('[role="status"]');
 const sites = new Map();
+const pageSection = document.querySelector("#page");
 const website = document.querySelector("#website");
 const vault = document.querySelector("#open-vault");
 vault.addEventListener("click", () => location.href = ttweaks.catalog.keymint.page);
@@ -45,9 +46,9 @@ async function currentWebsite() {
   return {};
 }
 
-function showWebsite(reopen) {
-  website.hidden = !website.querySelector("label:not([hidden]), button:not([hidden])");
-  if (reopen) website.open = true;
+function showSection(section, reopen) {
+  section.hidden = !section.querySelector("label:not([hidden]), button:not([hidden])");
+  if (reopen) section.open = true;
 }
 
 async function removeOverlay(tabId) {
@@ -230,21 +231,21 @@ async function addTweak(id, tweak, site) {
     }
     if (tweak.perTab) {
       volume(values);
-      showWebsite(values.scope === "tab" && current?.scope !== "tab");
+      showSection(pageSection, values.scope === "tab" && current?.scope !== "tab");
     } else if (tweak.perSite) {
       siteSwitch.disabled = !hostname;
       siteSwitch.checked = Boolean(hostname) && ttweaks.siteChoice(values, hostname);
       siteSwitch.parentElement.hidden = values.scope !== "site";
-      showWebsite(values.scope === "site" && current?.scope !== "site");
+      showSection(website, values.scope === "site" && current?.scope !== "site");
     } else if (id === "keymint") {
       vault.hidden = !values.enabled;
-      showWebsite(values.enabled && !current?.enabled);
+      showSection(pageSection, values.enabled && !current?.enabled);
     } else if (id === "website.overlay") {
       overlay.hidden = !values.enabled;
-      showWebsite(values.enabled && !current?.enabled);
+      showSection(pageSection, values.enabled && !current?.enabled);
     } else if (id === "website.openIn") {
       showDestinations(site, values);
-      showWebsite(values.enabled && !current?.enabled);
+      showSection(pageSection, values.enabled && !current?.enabled);
     }
     if (tweak.inPanel) pageLink.hidden = !values.enabled;
     current = values;
@@ -272,7 +273,7 @@ async function addTweak(id, tweak, site) {
       site.page = page;
       if (current?.enabled) {
         showDestinations(site, current);
-        showWebsite(false);
+        showSection(pageSection, false);
       }
     });
   }
@@ -337,7 +338,7 @@ async function volumeControl(card, tabId) {
       scope = values.scope;
       row.remove();
       if (scope === "global") card.append(row);
-      if (scope === "tab" && tabId != null) website.querySelector("#shortcuts").before(row);
+      if (scope === "tab" && tabId != null) pageSection.querySelector("#shortcuts").before(row);
     }
     const level = scope === "global" ? values.level : tabLevel;
     slider.value = level > 100 ? 100 + (level - 100) / 4 : level;

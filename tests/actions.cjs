@@ -11,7 +11,9 @@ async function testVolume(page, popup) {
   const mode = value => popup.locator('[name="volume"][value="' + value + '"]');
   const slider = popup.locator("#level");
   await mode("tab").check();
-  await popup.locator("#website #level").waitFor();
+  await popup.locator("#page #level").waitFor();
+  assert(!await popup.locator("#website").isVisible());
+  assert.equal(await popup.locator("#page + #website").count(), 1);
   // Inspect the real gain node in the extension's isolated world.
   await popup.evaluate(async () => {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -268,7 +270,7 @@ async function testCodes(page, popup) {
 async function testOverlay(page, popup) {
   const toggle = popup.getByRole("switch", { name: "Behind the Overlay" });
   const automatic = popup.getByLabel("Auto-remove known popups");
-  const remove = popup.locator("#website").getByRole("button", { name: "Remove overlay" });
+  const remove = popup.locator("#page").getByRole("button", { name: "Remove overlay" });
   const click = async (message = "Overlay removed") => {
     await popup.getByRole("status").evaluate(node => node.textContent = "");
     await remove.click();
@@ -431,12 +433,12 @@ async function testOverlay(page, popup) {
   assert.equal(await page.getByText("Unlabelled popup").count(), 0);
   assert.equal(await page.locator("#feed .image-overlay").innerText(), "Image caption");
   await toggle.uncheck();
-  await popup.locator("#website").waitFor({ state: "hidden" });
+  await popup.locator("#page").waitFor({ state: "hidden" });
   console.log("Automatic and manual Reddit prompts, scrolling, dialog safety, One Tap and backdrops passed");
 }
 
 async function testOpenIn(browser, page, popup) {
-  const section = popup.locator("#website");
+  const section = popup.locator("#page");
   const on = popup.getByRole("switch", { name: "Open in", exact: true });
   const button = name => section.getByRole("button", { name: "Open in " + name, exact: true });
   const visit = async url => {
@@ -824,7 +826,7 @@ async function test() {
     await popup.setViewportSize({ width: 364, height: 600 });
     await popup.goto(settings + "index.html");
     await popup.locator("#toggle-all:enabled").waitFor();
-    assert(!await popup.locator("#website").isVisible());
+    assert(!await popup.locator("#page").isVisible());
     await testVolume(page, popup);
     await testCodes(page, popup);
     await testOverlay(page, popup);

@@ -44,15 +44,15 @@ a:not([hidden]) { display: inline-block; margin-top: 6px; color: var(--accent); 
 a[target=_blank]::after { content: " ↗"; }
 details > p { margin: 0 0 6px; overflow-wrap: anywhere; }
 #website label[hidden] { display: none; }
-#website label { font-size: 14px; font-weight: 600; margin: 0; }
+#website label, #page label { font-size: 14px; font-weight: 600; margin: 0; }
 #website label:not([hidden]) ~ label { margin-top: 10px; }
-#website article { display: grid; gap: 8px; }
+#page article { display: grid; gap: 8px; }
 #shortcuts { display: flex; justify-content: flex-end; align-items: flex-start; gap: 7px; }
 #shortcuts:not(:has(button:not([hidden]))) { display: none; }
 #destinations { display: flex; flex: 1; min-width: 0; flex-wrap: wrap; gap: 7px; }
 #destinations button { width: 100%; }
 #site-switches:not(:has(label:not([hidden]))), #destinations:empty { display: none; }
-#website button { min-height: 34px; font-size: 13px; overflow-wrap: anywhere; }
+#page button { min-height: 34px; font-size: 13px; overflow-wrap: anywhere; }
 #destinations button:not(.icon-only)::after { content: " ↗" / ""; }
 #shortcuts button.icon-only:not([hidden]), #button-preview.icon-only {
   box-sizing: border-box;
@@ -106,7 +106,7 @@ details > p { margin: 0 0 6px; overflow-wrap: anywhere; }
 .mark .site-outline { width: 19px; height: 19px; }
 img.monochrome { filter: grayscale(1); }
 
-#volume { margin-top: 10px; }
+main #volume { margin-top: 10px; }
 #volume label span { margin-left: auto; color: var(--accent); font-variant-numeric: tabular-nums; }
 #level { width: 100%; margin: 10px 0 0; accent-color: var(--accent); cursor: pointer; }
 .scale { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }

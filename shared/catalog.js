@@ -7,6 +7,14 @@ const ttweaks = {
   },
 
   catalog: {
+    videospeed: {
+      site: "All sites",
+      title: "Video Speed Controller",
+      description: "Control video and audio playback with shortcuts and an on-screen speed indicator.",
+      enabled: false,
+      page: "videospeed/index.html",
+      pageLabel: "Controller settings"
+    },
     "website.dark": {
       site: "All sites",
       perSite: true,
@@ -24,13 +32,13 @@ const ttweaks = {
     volume: {
       site: "All sites",
       title: "Volume",
-      description: "Adjust media volume in This website for each tab or set one level for all tabs. 100% is normal. Each doubling adds 10 dB before compression.",
+      description: "Adjust media volume in This page for each tab or set one level for all tabs. 100% is normal. Each doubling adds 10 dB before compression.",
       perTab: true
     },
     "website.overlay": {
       site: "All sites",
       title: "Behind the Overlay",
-      description: "Add Remove overlay to This website. Automatic removal handles Reddit sign-up and app prompts and embedded Google One Tap popups.",
+      description: "Add Remove overlay to This page. Automatic removal handles Reddit sign-up and app prompts and embedded Google One Tap popups.",
       enabled: false,
       settings: {
         autoRemove: { label: "Auto-remove known popups", default: true }
@@ -55,14 +63,6 @@ const ttweaks = {
       page: "keymint/popup.html",
       pageLabel: "Open vault",
       inPanel: true
-    },
-    videospeed: {
-      site: "All sites",
-      title: "Video Speed Controller",
-      description: "Control video and audio playback with shortcuts and an on-screen speed indicator.",
-      enabled: false,
-      page: "videospeed/index.html",
-      pageLabel: "Controller settings"
     },
     "youtube.related": {
       site: "YouTube",

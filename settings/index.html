@@ -19,11 +19,9 @@
       <div class="scale"><span>0%</span><button title="Reset volume">100%</button><span>500%</span></div>
     </div>
   </template>
-  <details id="website" open hidden>
-    <summary><h2>This website</h2></summary>
-    <p></p>
+  <details id="page" open hidden>
+    <summary><h2>This page</h2></summary>
     <article>
-      <div id="site-switches"></div>
       <div id="shortcuts">
         <div id="destinations"></div>
         <button id="open-vault" class="icon-only" aria-label="Open 2FA vault" title="Open 2FA vault" hidden>
@@ -41,6 +39,13 @@
           </svg>
         </button>
       </div>
+    </article>
+  </details>
+  <details id="website" open hidden>
+    <summary><h2>This website</h2></summary>
+    <p></p>
+    <article>
+      <div id="site-switches"></div>
     </article>
   </details>
   <main></main>

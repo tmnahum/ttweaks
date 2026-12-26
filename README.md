@@ -32,7 +32,7 @@ Chromium browsers have a separate file access switch as well.
 ### Volume
 
 Under **All sites**, choose **Off**, **Per tab**, or **Global**. Per tab adds
-a Volume slider to **This website** in the toolbar popup. Each tab keeps
+a Volume slider to **This page** in the toolbar popup. Each tab keeps
 its level across navigation until it closes. Global shows the slider under
 the mode selector and applies one saved level to all tabs. Switching modes
 preserves the separate levels.
@@ -60,7 +60,7 @@ Dark mode and Hide tab counts each have three settings under **All sites**.
 Choose **Off** or **All** to turn a feature off or on everywhere. Choose
 **Per website** to use your saved choices again.
 
-Selecting **Per website** opens **This website** at the top of the panel.
+Selecting **Per website** opens **This website** below any **This page** controls.
 Open the toolbar popup on an HTTP or HTTPS page to switch the feature on or
 off for the hostname shown. The standalone options page has no current website.
 Choices apply across tabs and visits, with separate settings for subdomains.
@@ -112,7 +112,7 @@ vault locks after 15 minutes by default. Change the duration before unlocking,
 or lock it immediately with **Lock**. Turning the tweak off or restarting the
 browser also locks it without deleting accounts.
 
-### Buttons in This website
+### Buttons in This page
 
 Under **All sites**, turn on either tool to add its buttons to the top of
 the toolbar popup. Both tools start off and work on HTTP and HTTPS pages.
