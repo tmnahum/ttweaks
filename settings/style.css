@@ -111,4 +111,5 @@ img.monochrome { filter: grayscale(1); }
 #level { width: 100%; margin: 10px 0 0; accent-color: var(--accent); cursor: pointer; }
 .scale { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
 .scale span:last-child { text-align: right; }
-.scale button { font-size: 13px; padding: 1px 6px; }
+#volume .scale button { background: transparent; border: 0; color: var(--muted); font: inherit; font-size: 13px; padding: 2px 6px; }
+#volume .scale button:hover, #volume .scale button:focus-visible { color: var(--accent); text-decoration: underline; }
