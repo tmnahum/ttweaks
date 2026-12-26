@@ -118,6 +118,7 @@ main #volume { margin-top: 10px; }
 #volume .scale button:hover, #volume .scale button:focus-visible { color: var(--accent); text-decoration: underline; }
 
 #note-scope { justify-self: start; font: inherit; }
+#website #note-scope { margin-top: 8px; }
 .note {
   box-sizing: border-box;
   width: 100%;
@@ -133,4 +134,4 @@ main #volume { margin-top: 10px; }
   vertical-align: top;
   outline-color: var(--accent);
 }
-#website-note:not([hidden]) + #site-switches { margin-top: 10px; }
+#website-note:not([hidden]) ~ #site-switches { margin-top: 10px; }

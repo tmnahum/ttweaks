@@ -74,6 +74,7 @@ addNote.addEventListener("click", () => {
   // When one scope is occupied, only offer the remaining editor.
   noteScope.hidden = !currentNotes.website || !(editors.page.hidden && editors.website.hidden);
   noteScope.value = "page";
+  editor.after(noteScope);
   editor.hidden = false;
   editor.closest("details").open = true;
   showNotes();
@@ -108,6 +109,7 @@ noteScope.addEventListener("change", () => {
   const to = noteScope.value;
   if (from === to) return;
   const editor = editors[to];
+  editor.after(noteScope);
   editor.value = editors[from].value;
   editors[from].value = "";
   editors[from].hidden = true;
