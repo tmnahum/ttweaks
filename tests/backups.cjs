@@ -6,11 +6,12 @@ const id = require("node:crypto").createHash("sha256").update(path).digest("hex"
   .slice(0, 32).replace(/./g, digit => String.fromCharCode(97 + parseInt(digit, 16)));
 
 (async () => {
-  const browser = await chromium.launchPersistentContext("", {
+  const launch = () => chromium.launchPersistentContext("", {
     executablePath: process.env.CHROME_PATH, channel: "chromium",
     args: ["--disable-extensions-except=" + path, "--load-extension=" + path],
     ignoreDefaultArgs: ["--disable-extensions"]
   });
+  const browser = await launch();
   try {
     browser.setDefaultTimeout(8000);
     const panel = await browser.newPage();
@@ -24,12 +25,28 @@ const id = require("node:crypto").createHash("sha256").update(path).digest("hex"
       totals: [[[3600000, "example.org", "foreground", "active"], 2000]]
     };
     await page.evaluate(async data => {
-      window.showDirectoryPicker = () => navigator.storage.getDirectory();
+      // Start with a version-one database containing real history.
+      await new Promise((resolve, reject) => {
+        const request = indexedDB.open("screentime", 1);
+        request.onupgradeneeded = () => request.result.createObjectStore("totals").put(2000, data.totals[0][0]);
+        request.onsuccess = () => { request.result.close(); resolve(); };
+        request.onerror = () => reject(request.error);
+      });
       await chrome.storage.local.set({ "keymint.vault": "excluded" });
-      await backups.restore(data);
+      await backups.restore({ ...data, totals: [] });
     }, data);
+    // Upgrading a backup-only connection requires explicitly selecting the folder.
+    await page.evaluate(async () => {
+      const folder = await navigator.storage.getDirectory();
+      await backups.connection({ folder, name: "ttweaks-legacy.json" });
+      await backups.run("startup");
+    });
+    await page.reload();
+    await page.waitForSelector("#save:visible");
+    assert.match(await page.textContent("#location"), /Backup only/);
+    await page.evaluate(() => window.showDirectoryPicker = () => navigator.storage.getDirectory());
     await page.click("#choose");
-    await page.waitForFunction(() => document.querySelector("#location").textContent.includes("Last backup"));
+    await page.waitForFunction(() => document.querySelector("#location").textContent.includes("Sync enabled"));
     await page.reload();
     await page.waitForSelector("#disconnect");
     const read = async () => {
@@ -37,7 +54,11 @@ const id = require("node:crypto").createHash("sha256").update(path).digest("hex"
       const handle = await state.folder.getFileHandle(state.name);
       return JSON.parse(await (await handle.getFile()).text());
     };
-    assert.deepEqual(await page.evaluate(read), data);
+    const { sync, ...saved } = await page.evaluate(read);
+    assert.deepEqual(saved, data);
+    assert.ok(sync);
+    await assert.rejects(page.evaluate(data => backups.parse(JSON.stringify(data)),
+      { ...data, sync: { ...sync, sources: {} } }), /Inconsistent/);
     await page.evaluate(() => chrome.storage.local.set({ "note.website.example.org": "edited" }));
     await page.waitForFunction(async () => {
       const { folder, name } = await backups.connection();
@@ -65,8 +86,71 @@ const id = require("node:crypto").createHash("sha256").update(path).digest("hex"
     const download = page.waitForEvent("download");
     await page.click("#export");
     const exported = await (await download).path();
-    assert.deepEqual(JSON.parse(require("node:fs").readFileSync(exported)), data);
+    const { sync: exportedSync, ...copy } = JSON.parse(require("node:fs").readFileSync(exported));
+    assert.deepEqual(copy, data);
+    assert.ok(exportedSync.sources);
     await assert.rejects(page.evaluate(() => backups.parse('{"format":"ttweaks-1","notes":{"keymint.vault":"bad"},"totals":[]}')));
+    // Chromium isolates origin-private directories. Copy only the sender's
+    // own file across to model two profiles seeing the same directory.
+    const other = await launch();
+    try {
+      const peer = await other.newPage();
+      await peer.goto(page.url());
+      await peer.evaluate(async data => {
+        data.notes = { "note.website.other.test": "peer" };
+        data.totals[0][1] = 1500;
+        await backups.restore(data);
+      }, data);
+      async function exchange(from, to) {
+        const file = await from.evaluate(async () => {
+          await backups.run("manual");
+          const { folder, name, error } = await backups.connection();
+          if (error) throw new Error(error);
+          return { name, text: await (await (await folder.getFileHandle(name)).getFile()).text() };
+        });
+        return to.evaluate(async ({ name, text }) => {
+          const folder = await navigator.storage.getDirectory();
+          const stream = await (await folder.getFileHandle(name, { create: true })).createWritable();
+          await stream.write(text);
+          await stream.close();
+          await backups.run("manual", folder);
+          const { error } = await backups.connection();
+          if (error) throw new Error(error);
+          return backups.snapshot();
+        }, file);
+      }
+      const combined = structuredClone(data);
+      combined.notes["note.website.other.test"] = "peer";
+      combined.totals[0][1] = 5500;
+      assert.deepEqual(await exchange(page, peer), combined);
+      assert.deepEqual(await exchange(peer, page), combined);
+      await peer.evaluate(async () => {
+        await chrome.storage.local.remove("note.website.example.org");
+        await chrome.storage.local.set({ "note.page.about:blank": "updated" });
+        const local = await backups.snapshot();
+        local.totals[0][1] += 250;
+        await backups.restore(local);
+      });
+      await page.evaluate(async () => {
+        const local = await backups.snapshot();
+        local.totals[0][1] += 500;
+        await backups.restore(local);
+      });
+      delete combined.notes["note.website.example.org"];
+      combined.notes["note.page.about:blank"] = "updated";
+      combined.totals[0][1] = 6250;
+      assert.deepEqual(await exchange(page, peer), combined);
+      assert.deepEqual(await exchange(peer, page), combined);
+      assert.deepEqual(await exchange(page, peer), combined);
+      await page.evaluate(async () => {
+        const { folder } = await backups.connection();
+        await backups.run("disconnect");
+        await backups.run("manual", folder);
+      });
+      assert.deepEqual(await page.evaluate(() => backups.snapshot()), combined);
+    } finally {
+      await other.close();
+    }
     await page.click("#disconnect");
     await page.waitForSelector("#disconnect", { state: "hidden" });
     assert.equal(await page.evaluate(() => backups.connection()), undefined);
@@ -85,6 +169,12 @@ const id = require("node:crypto").createHash("sha256").update(path).digest("hex"
     await page.waitForFunction(() => document.querySelector("[role=status]").textContent.includes("Restored 2"));
     assert.deepEqual(await page.evaluate(() => backups.snapshot()), data);
     assert.deepEqual(await page.evaluate(() => chrome.storage.local.get(null)), data.notes);
+    await page.evaluate(async () => {
+      const folder = await navigator.storage.getDirectory();
+      await backups.run("manual", folder);
+      if ((await backups.connection()).error) throw new Error("Reconnect failed");
+    });
+    assert.equal((await page.evaluate(() => backups.snapshot())).totals[0][1], 6250);
     console.log("Backup checks passed");
   } finally {
     await browser.close();

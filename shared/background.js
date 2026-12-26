@@ -94,25 +94,28 @@ storage.onChanged.addListener((changes, area) => {
 });
 
 const { action } = globalThis.browser ?? chrome;
+// Draw the N in the icon so browser themes cannot recolor the badge.
+const toolbarManifest = runtime.getManifest();
+const noteIcons = Object.fromEntries([16, 20, 24, 32, 40, 48, 64].map(size =>
+  [size, `settings/icons/t-note-${size}.png`]));
 const badgeUpdates = new Map();
 async function updateNoteBadge(tabId) {
-  const request = {};
+  // Let an in-flight icon load finish before checking the next tab state.
+  const request = { pending: badgeUpdates.get(tabId)?.pending };
   badgeUpdates.set(tabId, request);
   try {
     const tab = await tabs.get(tabId);
     const notes = noteKeys(tab.url);
     const names = notes ? Object.values(notes) : [];
     const saved = await storage.local.get(["website.notes.enabled", ...names]);
+    await request.pending;
     if (badgeUpdates.get(tabId) !== request) return;
     const visible = saved["website.notes.enabled"] && names.some(name => saved[name]);
-    if (visible) {
-      await Promise.all([
-        action.setBadgeBackgroundColor({ tabId, color: [255, 153, 0, 255] }),
-        action.setBadgeTextColor?.({ tabId, color: "#291500" })
-      ]);
-      if (badgeUpdates.get(tabId) !== request) return;
-    }
-    await action.setBadgeText({ tabId, text: visible ? "N" : "" });
+    const title = visible ? "ttweaks settings — Note saved" : toolbarManifest.action.default_title;
+    if (await action.getTitle({ tabId }) === title || badgeUpdates.get(tabId) !== request) return;
+    request.pending = action.setIcon({ tabId, path: visible ? noteIcons : toolbarManifest.icons })
+      .then(() => action.setTitle({ tabId, title }));
+    await request.pending;
   } catch {
     // A tab may close during the lookup.
   } finally {

@@ -3,6 +3,7 @@ const backups = (() => {
   const { storage, alarms } = globalThis.browser ?? chrome;
   const isNote = key => /^note\.(page|website)\..+/.test(key);
   const alarm = "ttweaks.backup";
+  const syncPrefix = "ttweaks-sync-";
 
   async function totals(rows) {
     const db = await openScreentime();
@@ -30,11 +31,23 @@ const backups = (() => {
     }
   }
 
-  async function snapshot() {
+  async function readNotes() {
     const local = await storage.local.get(null);
-    const notes = Object.fromEntries(Object.entries(local).filter(([key, value]) =>
+    return Object.fromEntries(Object.entries(local).filter(([key, value]) =>
       isNote(key) && typeof value === "string" && value));
-    return { format: "ttweaks-1", notes, totals: await totals() };
+  }
+
+  async function snapshot() {
+    return { format: "ttweaks-1", notes: await readNotes(), totals: await totals() };
+  }
+
+  async function exportCopy() {
+    // Preserve counter provenance after sync, without exporting deleted URLs.
+    const notes = await readNotes();
+    const { sources, totals, id } = await syncCounters([], true);
+    if (!sources) return { format: "ttweaks-1", notes, totals };
+    const versions = Object.fromEntries(Object.keys(notes).map(key => [key, [0, id]]));
+    return { format: "ttweaks-1", notes, totals, sync: { sources, versions } };
   }
 
   function validRow(row) {
@@ -54,19 +67,179 @@ const backups = (() => {
         !Array.isArray(data.totals) || !data.totals.every(validRow)) {
       throw new Error("Invalid ttweaks backup.");
     }
-    return data;
+    return data.sync === undefined ? data : validateSync(data);
   }
 
   async function restore(data) {
     const existing = await storage.local.get(Object.keys(data.notes));
     const missing = Object.entries(data.notes).filter(([key]) => !existing[key]);
     await storage.local.set(Object.fromEntries(missing));
-    await totals(data.totals);
+    if (data.sync) await syncCounters([data]);
+    else await totals(data.totals);
     return missing.length;
+  }
+
+  const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+  function validateSync(data) {
+    const { versions, sources } = data.sync ?? {};
+    if (!versions || !sources || Array.isArray(versions) || Array.isArray(sources) ||
+        typeof versions !== "object" || typeof sources !== "object" ||
+        !Object.keys(data.notes).every(key => Object.hasOwn(versions, key)) ||
+        !Object.entries(versions).every(([key, v]) => isNote(key) && Array.isArray(v) &&
+          v.length === 2 && Number.isSafeInteger(v[0]) && v[0] >= 0 && typeof v[1] === "string" && uuid.test(v[1])) ||
+        !Object.entries(sources).every(([id, rows]) => uuid.test(id) &&
+          Array.isArray(rows) && rows.every(validRow))) {
+      throw new Error("Invalid ttweaks sync data.");
+    }
+    const sums = new Map();
+    for (const rows of Object.values(sources)) {
+      const seen = new Set();
+      for (const [key, value] of rows) {
+        const name = JSON.stringify(key);
+        if (seen.has(name)) throw new Error("Duplicate screen time counter.");
+        seen.add(name);
+        sums.set(name, (sums.get(name) ?? 0) + value);
+      }
+    }
+    for (const [key, value] of data.totals) {
+      const name = JSON.stringify(key);
+      if (sums.get(name) !== value) throw new Error("Inconsistent screen time total.");
+      sums.delete(name);
+    }
+    if (sums.size) throw new Error("Missing screen time totals.");
+    return data;
+  }
+
+  // Each profile contributes an increasing value per bucket. Replicas can
+  // forward each other's contributions without counting them a second time.
+  function combineCounters(local, previous, peers) {
+    const id = previous?.id ?? crypto.randomUUID();
+    const buckets = new Map();
+    function bucket(key) {
+      const name = JSON.stringify(key);
+      if (!buckets.has(name)) buckets.set(name, { key, parts: new Map(), sum: 0, local: 0 });
+      return buckets.get(name);
+    }
+    function include(sources) {
+      for (const [source, rows] of Object.entries(sources)) {
+        for (const [key, value] of rows) {
+          const b = bucket(key);
+          const old = b.parts.get(source) ?? 0;
+          if (value > old) {
+            b.parts.set(source, value);
+            b.sum += value - old;
+          }
+        }
+      }
+    }
+    if (previous) include(previous.sources);
+    for (const [key, value] of local) {
+      const b = bucket(key);
+      b.local = value;
+      const delta = value - b.sum;
+      if (delta > 0) {
+        b.parts.set(id, (b.parts.get(id) ?? 0) + delta);
+        b.sum += delta;
+      }
+    }
+    for (const peer of peers) include(peer.sync.sources);
+    const sources = {}, totals = [], updates = [];
+    for (const { key, parts, sum, local } of buckets.values()) {
+      if (!Number.isSafeInteger(sum)) throw new Error("Invalid screen time total.");
+      for (const [source, value] of parts) (sources[source] ??= []).push([key, value]);
+      totals.push([key, sum]);
+      if (sum !== local) updates.push([key, sum]);
+    }
+    return { id, sources, totals, updates };
+  }
+
+  // Commit the source breakdown and the visible totals together. Tracking
+  // transactions that arrive during sync will be included on the next pass.
+  async function syncCounters(peers, exportOnly = false) {
+    const db = await openScreentime();
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(["totals", "sync"], "readwrite");
+        const store = tx.objectStore("totals"), sync = tx.objectStore("sync");
+        const keys = store.getAllKeys(), values = store.getAll(), previous = sync.get("counters");
+        tx.onabort = () => reject(tx.error);
+        previous.onsuccess = () => {
+          try {
+            const local = keys.result.map((key, i) => [key, values.result[i]]);
+            if (exportOnly && !previous.result) {
+              tx.oncomplete = () => resolve({ totals: local });
+              return;
+            }
+            const { id, sources, totals, updates } = combineCounters(local, previous.result, peers);
+            for (const [key, value] of updates) store.put(value, key);
+            if (!previous.result || updates.length || JSON.stringify(previous.result.sources) !== JSON.stringify(sources)) {
+              sync.put({ id, sources }, "counters");
+            }
+            tx.oncomplete = () => resolve({ id, sources, totals });
+          } catch (error) {
+            reject(error);
+            tx.abort();
+          }
+        };
+      });
+    } finally {
+      db.close();
+    }
+  }
+
+  async function synchronize(state) {
+    const peers = [];
+    for await (const [name, file] of state.folder.entries()) {
+      if (file.kind !== "file" || name === state.name || !name.startsWith(syncPrefix) ||
+          !name.endsWith(".json") || !uuid.test(name.slice(syncPrefix.length, -5))) continue;
+      const text = await (await file.getFile()).text();
+      if (!text) continue;
+      const peer = parse(text);
+      if (!peer.sync) throw new Error("Missing sync data in " + name);
+      peers.push(peer);
+    }
+    const { id, sources, totals } = await syncCounters(peers);
+    const local = await readNotes();
+    const previous = await backupRecord("notes");
+    const versions = { ...previous?.versions };
+    const notes = { ...local };
+    // A version with no text is a deletion. Keep it so an offline replica
+    // cannot resurrect an old note. Initial notes predate synced edits.
+    for (const key of new Set([...Object.keys(previous?.notes ?? {}), ...Object.keys(local)])) {
+      if (local[key] !== previous?.notes[key]) {
+        const initial = peers.length ? 0 : 1;
+        const time = previous ? Math.max(Date.now(), (versions[key]?.[0] ?? 0) + 1) : initial;
+        versions[key] = [time, id];
+      }
+    }
+    for (const peer of peers) {
+      for (const [key, version] of Object.entries(peer.sync.versions)) {
+        const old = versions[key];
+        if (old && (old[0] > version[0] || (old[0] === version[0] && old[1] >= version[1]))) continue;
+        versions[key] = version;
+        if (peer.notes[key]) notes[key] = peer.notes[key];
+        else delete notes[key];
+      }
+    }
+    const changes = Object.keys(versions).filter(key => local[key] !== notes[key]);
+    if (changes.length) {
+      const current = await storage.local.get(changes);
+      const unchanged = changes.filter(key => current[key] === local[key]);
+      await storage.local.set(Object.fromEntries(unchanged.filter(key => notes[key]).map(key => [key, notes[key]])));
+      await storage.local.remove(unchanged.filter(key => !notes[key]));
+    }
+    if (!previous || JSON.stringify(versions) !== JSON.stringify(previous.versions)) {
+      await backupRecord("notes", { notes, versions });
+    }
+    return { format: "ttweaks-1", notes, totals, sync: { versions, sources } };
   }
 
   // Directory handles can be structured-cloned into IndexedDB, unlike storage.local.
   function connection(value) {
+    return backupRecord(1, value);
+  }
+
+  function backupRecord(key, value) {
     return new Promise((resolve, reject) => {
       const open = indexedDB.open("ttweaks-backup", 1);
       open.onupgradeneeded = () => open.result.createObjectStore("folder");
@@ -75,7 +248,7 @@ const backups = (() => {
         const db = open.result;
         const tx = db.transaction("folder", value === undefined ? "readonly" : "readwrite");
         const store = tx.objectStore("folder");
-        const request = value === undefined ? store.get(1) : value ? store.put(value, 1) : store.delete(1);
+        const request = value === undefined ? store.get(key) : value ? store.put(value, key) : store.delete(key);
         tx.oncomplete = () => resolve(request.result);
         tx.onabort = () => reject(tx.error);
         db.close();
@@ -92,8 +265,8 @@ const backups = (() => {
         return;
       }
       let state = await connection();
-      if (folder && (!state || !await folder.isSameEntry(state.folder))) {
-        state = { folder, name: "ttweaks-" + crypto.randomUUID() + ".json" };
+      if (folder && (!state?.sync || !await folder.isSameEntry(state.folder))) {
+        state = { folder, sync: true, name: syncPrefix + crypto.randomUUID() + ".json" };
       }
       if (!state) return;
       if (folder || action === "startup") await alarms.create(alarm, { periodInMinutes: 5 });
@@ -101,7 +274,7 @@ const backups = (() => {
         if (await state.folder.queryPermission({ mode: "readwrite" }) !== "granted") {
           throw new Error("Allow folder access to resume backups.");
         }
-        const text = JSON.stringify(await snapshot());
+        const text = JSON.stringify(state.sync ? await synchronize(state) : await snapshot());
         const file = await state.folder.getFileHandle(state.name, { create: true });
         if (action !== "manual" && state.saved && await (await file.getFile()).text() === text) {
           if (!state.error) return;
@@ -118,5 +291,5 @@ const backups = (() => {
       await connection(state);
     });
   }
-  return { alarm, isNote, snapshot, parse, restore, connection, run };
+  return { alarm, isNote, snapshot, exportCopy, parse, restore, connection, run };
 })();

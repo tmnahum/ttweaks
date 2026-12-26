@@ -11,10 +11,11 @@ async function testNotes(page, popup) {
   const add = popup.locator("#add-note");
   const editor = popup.locator("#page-note");
   const site = popup.locator("#website-note");
-  const badge = text => popup.waitForFunction(async expected => {
+  const badge = visible => popup.waitForFunction(async expected => {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    return await chrome.action.getBadgeText({ tabId: tab.id }) === expected;
-  }, text);
+    return await chrome.action.getTitle({ tabId: tab.id }) === expected &&
+      await chrome.action.getBadgeText({ tabId: tab.id }) === "";
+  }, visible ? "ttweaks settings — Note saved" : "ttweaks settings");
   await toggle.check();
   const qr = popup.getByRole("switch", { name: "QR code generator" });
   await qr.check();
@@ -31,14 +32,16 @@ async function testNotes(page, popup) {
   await site.blur();
   await add.click();
   await editor.fill("Line one\nLine two");
-  await badge("N");
-  assert.deepEqual(await popup.evaluate(async () => {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    return Promise.all([
-      chrome.action.getBadgeBackgroundColor({ tabId: tab.id }),
-      chrome.action.getBadgeTextColor({ tabId: tab.id })
-    ]);
-  }), [[255, 153, 0, 255], [41, 21, 0, 255]]);
+  await badge(true);
+  await popup.evaluate(async () => {
+    const icon = new Image();
+    icon.src = "icons/t-note-16.png";
+    await icon.decode();
+    const ctx = new OffscreenCanvas(16, 16).getContext("2d");
+    ctx.drawImage(icon, 0, 0);
+    if (ctx.getImageData(11, 7, 1, 1).data.join() !== "255,153,0,255")
+      throw new Error("Note badge must be orange");
+  });
   await page.evaluate(() => history.pushState(null, "", "?utm_source=test"));
   await popup.reload();
   await editor.waitFor();
@@ -49,18 +52,28 @@ async function testNotes(page, popup) {
   await editor.waitFor({ state: "hidden" });
   await site.waitFor();
   await site.fill("");
-  await badge("");
+  await badge(false);
   await page.evaluate(() => history.pushState(null, "", location.pathname));
-  await badge("N");
+  await badge(true);
+  await page.evaluate(() => {
+    for (let i = 0; i < 5; i++) {
+      history.replaceState(null, "", "?article=2");
+      history.replaceState(null, "", location.pathname);
+    }
+    history.replaceState(null, "", "?article=2");
+  });
+  await badge(false);
+  await page.evaluate(() => history.replaceState(null, "", location.pathname));
+  await badge(true);
   await editor.waitFor();
   await toggle.uncheck();
-  await badge("");
+  await badge(false);
   await toggle.check();
   await editor.waitFor();
   const note = await editor.boundingBox();
   assert(note.y + note.height <= (await add.boundingBox()).y);
   await editor.fill("");
-  await badge("");
+  await badge(false);
   await toggle.uncheck();
   await popup.locator("#page").waitFor({ state: "hidden" });
   const original = page.url();
@@ -72,16 +85,16 @@ async function testNotes(page, popup) {
   await editor.fill("Extension page");
   await editor.blur();
   assert(!await add.isVisible());
-  await badge("N");
+  await badge(true);
   await page.goto(settings + "videospeed/index.html");
-  await badge("");
+  await badge(false);
   await page.goto(settings + "open-in/index.html");
-  await badge("N");
+  await badge(true);
   await popup.reload();
   await editor.waitFor();
   assert.equal(await editor.inputValue(), "Extension page");
   await editor.fill("");
-  await badge("");
+  await badge(false);
   await toggle.uncheck();
   await page.goto(original);
   await popup.reload();

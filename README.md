@@ -132,26 +132,37 @@ the text to delete a note. Turning Notes off hides notes without deleting them.
 Notes and their matching URLs or hostnames are stored as plain text in the
 local browser profile. Avoid storing secrets.
 
-### Local backups
+### Local backups and cross-browser sync
 
-Open **Backups** at the bottom of settings. In Chromium, choose or create
-**Documents/ttweaks** and allow read/write access to that folder. Pick a
-private local folder if Documents is cloud-synced. This is optional and
-independent of **Enable all**. Each profile writes its own JSON file after
-note edits and checks for changes every five minutes while the browser runs.
-Use **Back up now** before uninstalling. If access expires, reopen **Backups**
-and choose **Allow access**. **Disconnect** stops writes and leaves the file.
+In **Settings → Backups**, choose the same trusted, private folder (for
+example **Documents/ttweaks**) in each Chromium browser and allow read/write
+access. If you already had automatic backups, select the folder again to
+enable sync. Old backup files remain available for manual restore.
 
-In Firefox use **Export a copy**. In either browser, use **Restore from file**
-after reinstalling or to bring another profile’s data over. This is a manual
-merge. Existing notes take precedence and matching hourly screen time counters
-keep the larger value, so repeated imports do not add duplicate time. Different
-browsers’ activity in the same hour for the same site, mode and state is not
-summed. Enable Notes or screen time collection separately as needed.
+Each profile writes a separate `ttweaks-sync-*.json` file so simultaneous
+writes do not overwrite each other. Each reads the others on startup, after
+local note changes and every five minutes while running. Use **Sync now** in
+the sending browser and then the receiving browser for an immediate transfer.
+If access expires, choose **Allow access**. **Disconnect** stops sync and
+leaves files on disk.
 
-Files contain plain-text notes, associated URLs or hosts and screen time
-totals. They exclude settings and the 2FA vault. Delete files yourself when
-no longer needed. Removing the extension does not delete them.
+- Note edits and deletions propagate. For conflicts the most recently
+  recorded change wins, with profile ID breaking ties. Export a copy before
+  connecting profiles with conflicting notes.
+- Matching hourly counters add each profile’s contribution once, even if
+  activity overlaps. History copied manually between profiles before sync
+  has no source information and can count twice.
+- Settings and the 2FA vault stay separate. Enable Notes and screen time
+  collection independently in each browser.
+
+Firefox supports **Export a copy** and **Restore from file** only. Manual
+restore keeps existing notes. Sync files merge counters by source. Older
+backups without source information keep the larger matching hourly value.
+
+Files contain plain-text notes, URLs or hosts and screen time totals. Sync
+files retain the addresses of deleted notes to prevent older copies from
+bringing them back. Keep the folder outside cloud sync for local-only storage.
+Uninstalling does not remove files. Delete them when no longer needed.
 
 ### QR code generator
 

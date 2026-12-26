@@ -7,10 +7,12 @@ async function refresh() {
   if (!automatic) return;
   current = await backups.connection();
   $("#automatic").hidden = false;
-  $("#choose").textContent = current ? "Change folder" : "Choose folder";
+  $("#choose").textContent = current?.sync ? "Change folder" : current ? "Choose folder to enable sync" : "Choose folder";
+  $("#save").textContent = current?.sync ? "Sync now" : "Back up now";
   $("#disconnect").hidden = $("#save").hidden = !current;
   $("#resume").hidden = !current || await current.folder.queryPermission({ mode: "readwrite" }) === "granted";
   $("#location").textContent = current ? [
+    current.sync ? "Sync enabled" : "Backup only. Choose this folder again to enable sync.",
     current.folder.name + "/" + current.name,
     current.saved ? "Last backup " + new Date(current.saved).toLocaleString() : "No backup yet",
     current.error || (!$("#resume").hidden ? "Backups paused. Allow folder access to resume." : "")
@@ -47,7 +49,7 @@ $("#disconnect").onclick = () => perform(async () => {
 
 $("#export").onclick = () => perform(async () => {
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([JSON.stringify(await backups.snapshot())], { type: "application/json" }));
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(await backups.exportCopy())], { type: "application/json" }));
   link.download = "ttweaks-" + new Date().toISOString().slice(0, 10) + ".json";
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
