@@ -117,6 +117,12 @@ async function refreshNoteBadges() {
   await action.setBadgeBackgroundColor({ color: "#f97316" });
   for (const tab of await tabs.query({})) updateNoteBadge(tab.id);
 }
+const notePermissions = (globalThis.browser ?? chrome).permissions;
+for (const event of [notePermissions.onAdded, notePermissions.onRemoved]) {
+  event.addListener(change => {
+    if (change.permissions?.includes("tabs")) refreshNoteBadges();
+  });
+}
 runtime.onInstalled.addListener(refreshNoteBadges);
 runtime.onStartup.addListener(refreshNoteBadges);
 tabs.onActivated.addListener(({ tabId }) => updateNoteBadge(tabId));

@@ -1,3 +1,4 @@
+const noteAccess = document.querySelector("#note-access");
 const addNote = document.querySelector("#add-note");
 const noteScope = document.querySelector("#note-scope");
 const editors = {
@@ -6,6 +7,34 @@ const editors = {
 };
 let currentNotes;
 
+function renderNotes(site, enabled) {
+  site.notesEnabled = enabled;
+  noteAccess.hidden = !enabled || site.noteTabId == null || !!site.noteAddress;
+  loadNotes(site.noteAddress, enabled);
+}
+
+function setupNoteAccess(site) {
+  if (site.noteTabId == null) return;
+  function update(address) {
+    site.noteAddress = address;
+    if (site.notesEnabled) renderNotes(site, true);
+  }
+  tabs.onUpdated.addListener((id, change) => {
+    if (id === site.noteTabId && change.url) update(change.url);
+  });
+  noteAccess.addEventListener("click", async () => {
+    try {
+      const { permissions } = globalThis.browser ?? chrome;
+      if (!await permissions.request({ permissions: ["tabs"] })) return;
+      const tab = await tabs.get(site.noteTabId);
+      update(tab.url);
+      if (!currentNotes) statusLine.textContent = "Notes unavailable on this page";
+    } catch {
+      statusLine.textContent = "Couldn’t access tab";
+    }
+  });
+}
+
 function resizeNote(editor) {
   editor.style.height = "auto";
   editor.style.height = editor.scrollHeight + 2 + "px";
@@ -13,7 +42,8 @@ function resizeNote(editor) {
 
 function showNotes() {
   const { page, website: site } = editors;
-  addNote.hidden = !currentNotes || (!page.hidden && !site.hidden) || !noteScope.hidden;
+  const full = !page.hidden && (!currentNotes?.website || !site.hidden);
+  addNote.hidden = !currentNotes || full || !noteScope.hidden;
   showSection(pageSection, false);
   showSection(website, false);
   for (const editor of Object.values(editors)) {
@@ -42,7 +72,7 @@ async function loadNotes(address, enabled) {
 addNote.addEventListener("click", () => {
   const editor = editors.page.hidden ? editors.page : editors.website;
   // When one scope is occupied, only offer the remaining editor.
-  noteScope.hidden = !(editors.page.hidden && editors.website.hidden);
+  noteScope.hidden = !currentNotes.website || !(editors.page.hidden && editors.website.hidden);
   noteScope.value = "page";
   editor.hidden = false;
   editor.closest("details").open = true;

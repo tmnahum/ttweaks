@@ -58,6 +58,30 @@ async function testNotes(page, popup) {
   await badge("");
   await toggle.uncheck();
   await popup.locator("#page").waitFor({ state: "hidden" });
+  const original = page.url();
+  await page.goto(settings + "open-in/index.html");
+  await popup.reload();
+  await toggle.check();
+  await add.click();
+  assert(!await popup.locator("#note-scope").isVisible());
+  await editor.fill("Extension page");
+  await editor.blur();
+  assert(!await add.isVisible());
+  await badge("N");
+  await page.goto(settings + "videospeed/index.html");
+  await badge("");
+  await page.goto(settings + "open-in/index.html");
+  await badge("N");
+  await popup.reload();
+  await editor.waitFor();
+  assert.equal(await editor.inputValue(), "Extension page");
+  await editor.fill("");
+  await badge("");
+  await toggle.uncheck();
+  await page.goto(original);
+  await popup.reload();
+  await popup.locator("#toggle-all:enabled").waitFor();
+  console.log("Extension page notes and badge isolation passed");
   console.log("Note scopes, tracking parameters, navigation, deletion and badges passed");
 }
 

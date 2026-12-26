@@ -39,9 +39,11 @@ async function tabURL(tab) {
 async function currentWebsite() {
   try {
     const [tab] = await tabs.query({ active: true, currentWindow: true });
-    if (tab.url?.startsWith("file:")) return { volumeTabId: tab.id };
-    const page = await tabURL(tab);
-    if (page) return { tabId: tab.id, page };
+    const site = { noteTabId: tab.id, noteAddress: tab.url };
+    if (tab.url?.startsWith("file:")) return { ...site, volumeTabId: tab.id };
+    const page = await tabURL(tab).catch(() => null);
+    if (page) return { ...site, tabId: tab.id, page, noteAddress: page.href };
+    return site;
   } catch {
     // The standalone options page and restricted tabs have no content script.
   }
@@ -411,7 +413,7 @@ async function addTweak(id, tweak, site) {
       siteSwitch.parentElement.hidden = values.scope !== "site";
       showSection(website, values.scope === "site" && current?.scope !== "site");
     } else if (id === "website.notes") {
-      loadNotes(site.page?.href, values.enabled);
+      renderNotes(site, values.enabled);
     } else if (id === "website.qr") {
       qr.hidden = !values.enabled || !site.page;
       showSection(pageSection, !qr.hidden && !current?.enabled);
@@ -477,9 +479,7 @@ currentWebsite().then(async site => {
       statusLine.textContent = "Couldn’t open QR code";
     }
   });
-  if (site.page) tabs.onUpdated.addListener((id, change) => {
-    if (id === site.tabId && change.url && currentNotes) loadNotes(change.url, true);
-  });
+  setupNoteAccess(site);
   overlay.disabled = !site.page;
   overlay.addEventListener("click", () => removeOverlay(site.tabId));
   await Promise.all(ids.map(id => addTweak(id, ttweaks.catalog[id], site)));

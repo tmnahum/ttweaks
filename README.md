@@ -119,6 +119,13 @@ hostname across pages. When one already has a note, Add note opens the other.
 Page matching ignores common tracking parameters such as `utm_source` and
 `fbclid`, but keeps other query parameters and fragments.
 
+Extension pages, browser pages such as settings, and local files support a
+single page note keyed by the exact address. If the browser hides the URL,
+choose **Allow tab access for notes**. This optional permission lets ttweaks
+read tab URLs and titles across the browser, including when the popup is
+closed, so it can show badges. Website notes work without it. Addresses the
+browser still withholds cannot be matched.
+
 An orange badge with an N on the toolbar icon indicates a matching note. Both notes appear in
 their respective sections, ready to edit. Changes save as you type. Clear
 the text to delete a note. Turning Notes off hides notes without deleting them.

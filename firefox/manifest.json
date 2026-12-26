@@ -10,6 +10,7 @@
     "128": "settings/icons/t-128.png"
   },
   "permissions": ["storage", "scripting", "idle", "alarms"],
+  "optional_permissions": ["tabs"],
   "host_permissions": ["http://*/*", "https://*/*", "file:///*"],
   "background": {
     "scripts": ["tweaks/videospeed/private.js", "tweaks/keymint/core.js", "tweaks/keymint/background.js", "shared/notes.js", "shared/screentime-db.js", "shared/screentime.js", "shared/background.js", "dislike-permission.js"]
