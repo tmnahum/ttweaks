@@ -259,7 +259,7 @@ async function test(ff) {
   await go(settings + "open-in/index.html");
   await wait(() => document.querySelector("#save:enabled"));
   assert.deepEqual(await run(() => [...document.querySelectorAll("#buttons h3")].map(h => h.textContent)),
-    ["Old Reddit", "shitter.privacy2026.st", "Apple Maps", "archive.ph", "Kagi Translate"]);
+    ["Old Reddit", "Genius", "shitter.privacy2026.st", "Apple Maps", "archive.ph", "Kagi Translate"]);
   await run(() => browser.storage.local.set({
     "website.openIn.rules": [{ id: "wayback", name: "Wayback Machine", domains: [],
       template: "https://web.archive.org/web/*/%s", iconOnly: true }]
@@ -273,7 +273,7 @@ async function test(ff) {
   }, value);
   await selectPreset("Old Reddit");
   assert(await run(() => document.querySelector("#icon-only").checked));
-  await wait(() => document.querySelector("#button-preview img")?.naturalWidth > 0);
+  await wait(() => !!document.querySelector("#button-preview svg"));
   await click("#automatic");
   await click("#save");
   await consent(false);
@@ -282,13 +282,14 @@ async function test(ff) {
   await click("#save");
   await consent(true);
   await wait(() => document.querySelectorAll("#buttons li").length === 2);
-  await selectPreset("Apple Maps");
+  await selectPreset("Maps");
   assert.equal(await run(() => document.querySelector("output").textContent),
     "https://maps.apple.com/search?query=coffee&center=40.75%2C-73.98");
   await click("#automatic");
   await click("#save");
   await wait(() => document.querySelectorAll("#buttons li").length === 3);
-  await selectPreset("Google Maps");
+  await selectPreset("Maps");
+  await run(() => { const service = document.querySelector("#service"); service.value = "Google Maps"; service.dispatchEvent(new Event("change")); });
   await click("#automatic");
   await click("#save");
   await wait(() => document.querySelectorAll("#buttons li").length === 4);
@@ -345,9 +346,9 @@ async function test(ff) {
     await browser.tabs.update(site.id, { active: true });
     return (await browser.tabs.create({ active: false, url: browser.runtime.getURL("settings/index.html") })).id;
   }, "https://www.reddit.com/*");
-  const icon = '#destinations button[aria-label="Open in Old Reddit"] img';
+  const icon = '#destinations button[aria-label="Open in Old Reddit"] svg';
   await wait(icon => browser.extension.getViews({ type: "tab" }).some(view =>
-    view.document.querySelector(icon)?.naturalWidth > 0), icon);
+    !!view.document.querySelector(icon)), icon);
   await run(icon => browser.extension.getViews({ type: "tab" }).find(view =>
     view.document.querySelector(icon)).document.querySelector("#remove-overlay").click(), icon);
   await wait(() => browser.extension.getViews({ type: "tab" }).some(view =>

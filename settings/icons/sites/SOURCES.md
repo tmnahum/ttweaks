@@ -16,3 +16,5 @@ The toolbar can display them without contacting the sites.
 | Google Maps | [Google](https://www.google.com/images/branding/product/ico/web_maps_icon_32dp.ico) |
 | Google | [Google](https://www.google.com/favicon.ico) |
 | github.dev | [VS Code for the Web](https://vscode.dev/static/stable/favicon.ico) |
+
+The SVG files in this directory are locally drawn symbols for the additional presets.

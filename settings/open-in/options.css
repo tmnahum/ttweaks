@@ -78,3 +78,6 @@ output.no-match { font: 13px/1.5 system-ui, sans-serif; color: var(--muted); }
   .mark { display: none; }
   #tokens { line-height: 1.7; }
 }
+#sources:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-top: 14px; }
+#sources legend { font-weight: 600; font-size: 13px; padding: 0 0 8px; }
+#sources label { margin: 0; font-weight: 400; }

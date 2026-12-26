@@ -8,6 +8,14 @@ const preset = name => openIn.presets.find(rule => rule.name === name);
 const target = (rule, source) => openIn.destination(rule, new URL(source))?.href ?? null;
 
 const source = "https://blog.example.com/a%20story%25s?x=1&y=2#section";
+assert.equal(target(preset("Google discussions"), source),
+  "https://www.google.com/search?q=%22" + encodeURIComponent(source) + "%22");
+for (const rule of openIn.presets.filter(rule => rule.engine)) {
+  const search = new URL(target(rule, source));
+  assert.equal(search.searchParams.get("q"), '"' + source + '"');
+  assert.equal(search.searchParams.size, 1);
+  assert.equal(search.hash, "");
+}
 assert.equal(target(preset("Google Translate"), source),
   "https://translate.google.com/translate?sl=auto&tl=en&u=" + encodeURIComponent(source));
 assert.equal(target(preset("Kagi Translate"), source), "https://translate.kagi.com/" + source);
@@ -84,3 +92,29 @@ for (const unrelated of ["https://www.google.com/search?q=coffee", "https://mail
 assert.equal(target(google, amaps + "/place?place-id=I123456"), null);
 assert.equal(target({ ...apple, domains: [] }, "https://example.com/maps?q=hello"), null);
 console.log("Google and Apple Maps searches, pins, centers, directions, waypoints and unsupported URLs passed");
+
+const genius = preset("Genius");
+assert.equal(openIn.defaults.rules[1].name, "Genius");
+const track = { artist: "A & B", title: "One / Two", music: true };
+for (const source of openIn.services) {
+  const page = new URL(source.example);
+  assert.equal(openIn.destination(genius, page, track)?.href, "https://genius.com/search?q=A%20%26%20B%20One%20%2F%20Two");
+  for (const service of openIn.services) {
+    const result = openIn.destination(preset(service.name), page, track);
+    if (service === source) assert.equal(result, null);
+    else assert.equal(result?.hostname, service.host);
+  }
+}
+assert.equal(openIn.destination(genius, new URL("https://www.youtube.com/watch?v=abc"), { title: "Talk" }), null);
+assert.equal(openIn.destination(genius, new URL("https://open.spotify.com/playlist/abc"), track), null);
+assert.equal(openIn.destination({ ...genius, domains: ["youtube.com"] },
+  new URL("https://music.youtube.com/watch?v=abc"), track), null);
+assert.equal(target(preset("Redlib"), "https://www.reddit.com/r/test/?sort=new"), "https://redlib.catsarch.com/r/test/?sort=new");
+assert.equal(target(preset("Invidious"), "https://youtu.be/abc?t=1"), "https://inv.nadeko.net/watch?t=1&v=abc");
+assert.equal(target(preset("VirusTotal"), source), "https://www.virustotal.com/gui/search/" + encodeURIComponent(source));
+for (const path of ["home/post/p-123", "inbox/post/123"]) {
+  assert.equal(target(preset("Substack publication"), "https://substack.com/" + path),
+    "https://substack.com/api/v1/posts/by-id/123");
+}
+assert.equal(target(preset("Substack publication"), "https://example.substack.com/p/story"), null);
+console.log("Music sources, destinations, frontend instances, VirusTotal and Substack passed");

@@ -11,6 +11,24 @@ const siteIcons = (() => {
 
   // Single-color paths share the toolbar's current theme and stroke style.
   const outlines = new Map([
+    ["kagi.svg", "M5 3v18M18 3 5 15m6-5 8 11"],
+    ["brave.svg", "M3 6l3-3 3 1h6l3-1 3 3-2 11-7 5-7-5zM7 9l3 1-1 4 3 2 3-2-1-4 3-1"],
+    ["bing.svg", "M6 3l4 2v12l8-5-5-2-1-4 7 4v6l-9 5-4-3z"],
+    ["duckduckgo.svg", "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 18l1-5a4 4 0 1 1 5-4l4 1-5 3 1 5M12 9h.1"],
+    ["redlib.svg", "M4 10h16v10H4z M9 10l3-7 6 2 M8 14h1m6 0h1m-7 3h6"],
+    ["invidious.svg", "M3 5h18v14H3z M10 9l5 3-5 3z"],
+    ["genius.svg", "M19 6a9 9 0 1 0 2 6h-8m3 6 5 3v-9"],
+    ["substack.svg", "M4 3h16M4 7h16M4 11h16v10l-8-5-8 5z"],
+    ["virustotal.svg", "M4 4h16v16H4l8-8z"],
+    ["spotify.svg", "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M6 9q6-2 12 1M7 12q5-2 10 1M8 15q4-1 8 1"],
+    ["soundcloud.svg", "M2 13v3m3-6v7m3-9v9m3-10a6 6 0 0 1 9 5 3 3 0 0 1 0 6h-9z"],
+    ["apple-music.svg", "M9 17V6l11-3v12M9 10l11-3M9 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0m11-2a3 3 0 1 1-6 0 3 3 0 1 1 6 0"],
+    ["youtube-music.svg", "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M10 8l6 4-6 4z"],
+    ["deezer.svg", "M3 10v4m3-7v10m3-12v14m3-9v11m3-16v14m3-12v10m3-7v4"],
+    ["tidal.svg", "M2 9l3-3 3 3-3 3zM9 9l3-3 3 3-3 3zM16 9l3-3 3 3-3 3zM9 16l3-3 3 3-3 3z"],
+    ["amazon-music.svg", "M3 17q9 7 18 0m-4-1 4 1-1 4M14 11V3l5 2M14 11a3 3 0 1 1-6 0 3 3 0 1 1 6 0"],
+    ["bandcamp.svg", "M2 18 9 6h13l-7 12z"],
+
     ["old.reddit.com.ico", "M12 8l2-5 4 1 M22 5a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M5 10C1 7 0 13 3 14 M19 10c4-3 5 3 2 4 M21 14.5a9 6.5 0 1 1-18 0 9 6.5 0 1 1 18 0 M8 13h.5m7 0h.5 M9 17q3 2 6 0"],
     ["shitter.privacy2026.st.png", "M6 20a3.5 3.5 0 0 1-1-7 3.5 3.5 0 0 1 3-5c0-2 4-2 3-6q6 1 5 6a3.5 3.5 0 0 1 3 5 3.5 3.5 0 0 1-1 7Z M9 12h.1m5.8 0h.1 M10 16q2 2 4 0"],
     ["maps.apple.com.png", "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v4m6 10v4 M7 12l10-4-4 9-1.5-4z"],
@@ -35,7 +53,23 @@ const siteIcons = (() => {
     return svg;
   }
 
+  const symbols = new Map([
+    ["kagi.com", "kagi"],
+    ["search.brave.com", "brave"],
+    ["www.bing.com", "bing"],
+    ["duckduckgo.com", "duckduckgo"],
+    ["genius.com", "genius"], ["www.virustotal.com", "virustotal"], ["open.spotify.com", "spotify"],
+    ["soundcloud.com", "soundcloud"], ["music.apple.com", "apple-music"], ["music.youtube.com", "youtube-music"],
+    ["deezer.com", "deezer"], ["tidal.com", "tidal"], ["music.amazon.com", "amazon-music"], ["bandcamp.com", "bandcamp"]
+  ]);
+  for (const [host, symbol] of symbols) files.set(host, symbol + ".svg");
+  files.set("youtube.com", "www.youtube.com.png");
+  for (const [name, hosts] of Object.entries(openIn.instances)) {
+    for (const host of hosts) files.set(host, files.get(name) || name.toLowerCase() + ".svg");
+  }
+
   function source(rule, cache) {
+    if (rule.convert === "publication") return (globalThis.browser ?? chrome).runtime.getURL("settings/icons/sites/substack.svg");
     const origin = openIn.templateOrigin(rule.template);
     const file = rule.convert === "toGoogle" ? "google-maps.png" :
       rule.convert === "toApple" ? files.get("maps.apple.com") : origin && files.get(new URL(origin).hostname);

@@ -1,10 +1,57 @@
 // The popup, editor preview and document-start redirect must agree on the URL.
 const openIn = (() => {
+  // Only track pages can supply a useful cross-service search.
+  const services = [
+    ["Spotify", "open.spotify.com", /^\/(?:intl-[\w-]+\/)?track\/\w+/, "/search/%u", "/track/123"],
+    ["SoundCloud", "soundcloud.com", /^\/(?!discover\/|search\/|you\/|charts\/|stream\/|settings\/)[^/]+\/(?!sets|tracks|likes|reposts|albums|popular-tracks)[^/]+\/?$/, "/search/sounds?q=%u", "/artist/song"],
+    ["Apple Music", "music.apple.com", /^\/(?:[a-z]{2}\/)?(?:song\/|album\/.*[?&]i=\d+)/, "/us/search?term=%u", "/us/song/song/123"],
+    ["YouTube Music", "music.youtube.com", /^\/watch\?.*\bv=.+/, "/search?q=%u", "/watch?v=123"],
+    ["YouTube", "youtube.com", /^\/watch\?.*\bv=.+/, "/results?search_query=%u", "/watch?v=123"],
+    ["Deezer", "deezer.com", /^\/(?:\w+\/)?track\/\d+/, "/search/%u", "/track/123"],
+    ["TIDAL", "tidal.com", /^\/(?:browse\/)?track\/\d+/, "/search?q=%u", "/browse/track/123"],
+    ["Amazon Music", "music.amazon.com", /^\/(?:tracks\/|albums\/.*[?&]trackAsin=)/, "/search/%u", "/tracks/123"],
+    ["Bandcamp", "bandcamp.com", /^\/track\/[^/]+/, "/search?q=%u", "/track/song"]
+  ].map(([name, host, match, search, example]) => ({
+    name, host, match, template: "https://" + host + search, example: "https://" + host + example
+  }));
+  const music = [{ name: "Genius", template: "https://genius.com/search?q=%u" }, ...services]
+    .map(({ name, template }) => ({
+      name, template, convert: "music", domains: services.filter(item => item.name !== name).map(item => item.host)
+    }));
+
+  function trackService(rule, page) {
+    const host = hostname(page.hostname);
+    const service = services.find(item => host === item.host || host.endsWith("." + item.host));
+    if (!service || !rule.domains.includes(service.host) || rule.template === service.template ||
+        !service.match.test(page.pathname + page.search)) return null;
+    return service;
+  }
+
+  const instances = {
+    "shitter.privacy2026.st": ["shitter.privacy2026.st", "nitter.catsarch.com", "nitter.r4fo.com"],
+    Redlib: ["redlib.catsarch.com", "redlib.tiekoetter.com", "redlib.r4fo.com"],
+    Invidious: ["inv.nadeko.net", "invidious.nerdvpn.de", "invidious.tiekoetter.com"]
+  };
   const presets = [
     { name: "Wayback Machine", template: "https://web.archive.org/web/*/%s", domains: [] },
     { name: "archive.ph", template: "https://archive.ph/%s", domains: [] },
     { name: "Old Reddit", template: "https://old.reddit.com%p", domains: ["reddit.com"] },
-    { name: "shitter.privacy2026.st", template: "https://shitter.privacy2026.st%p", domains: ["x.com", "twitter.com"] },
+    { label: "Nitter / Shitter", name: "shitter.privacy2026.st", template: "https://shitter.privacy2026.st%p", domains: ["x.com", "twitter.com"] },
+    { name: "Redlib", template: "https://redlib.catsarch.com%p", domains: ["reddit.com"] },
+    { name: "Invidious", template: "https://inv.nadeko.net%p", domains: ["youtube.com", "youtu.be"] },
+    ...music,
+    ...[
+      ["Google", "www.google.com/search"],
+      ["DuckDuckGo", "duckduckgo.com/"],
+      ["Bing", "www.bing.com/search"],
+      ["Brave Search", "search.brave.com/search"],
+      ["Kagi", "kagi.com/search"]
+    ].map(([engine, path]) => ({
+      engine, name: engine + " discussions", template: "https://" + path + "?q=%22%u%22", domains: []
+    })),
+    { name: "VirusTotal", template: "https://www.virustotal.com/gui/search/%u", domains: [] },
+    { name: "Substack publication", convert: "publication", domains: ["substack.com"],
+      example: "https://substack.com/home/post/p-230491530" },
     { name: "Google Translate", template: "https://translate.google.com/translate?sl=auto&tl=en&u=%u", domains: [] },
     { name: "Kagi Translate", template: "https://translate.kagi.com/%s", domains: [] },
     {
@@ -137,12 +184,38 @@ const openIn = (() => {
     return !rule.domains.length || rule.domains.some(domain => host === domain || host.endsWith("." + domain));
   }
 
-  function destination(rule, page) {
+  function postId(page) {
+    return /^(www\.)?substack\.com$/.test(page.hostname) &&
+      /^\/(?:home\/post\/p-|inbox\/post\/|@[^/]+\/p-)(\d+)\/?$/.exec(page.pathname)?.[1];
+  }
+
+  function destination(rule, page, track) {
     if (!applies(rule, page)) return null;
+    if (rule.convert === "publication") {
+      if (rule.automatic) return null;
+      const id = postId(page);
+      return id ? new URL("https://substack.com/api/v1/posts/by-id/" + id) : null;
+    }
+    if (rule.convert === "music") {
+      const service = trackService(rule, page);
+      if (!service || !track?.title || (service.name === "YouTube" && !track.music)) return null;
+      const query = [track.artist, track.title].filter(Boolean).join(" ");
+      if (!music.some(item => item.template === rule.template)) return null;
+      return new URL(rule.template.replace("%u", encodeURIComponent(query.toWellFormed())));
+    }
     if (rule.convert) return mapLinks.convert(rule.convert, page);
     const pattern = parsePattern(rule.pattern);
     const captures = pattern && match(pattern, page);
     if (!captures) return null;
+    if (instances.Invidious.some(host => rule.template === "https://" + host + "%p")) {
+      const short = page.hostname === "youtu.be" ? page.pathname.slice(1) :
+        /^\/shorts\/([\w-]+)/.exec(page.pathname)?.[1];
+      if (short && /^[\w-]+$/.test(short)) {
+        page = new URL(page);
+        page.pathname = "/watch";
+        page.searchParams.set("v", short);
+      }
+    }
     const target = expand(rule.template, page, captures);
     if (!target) return null;
     if (rule.carry) {
@@ -160,6 +233,7 @@ const openIn = (() => {
   const defaults = {
     rules: [
       ["old-reddit", "Old Reddit"],
+      ["genius", "Genius"],
       ["shitter", "shitter.privacy2026.st"],
       ["apple-maps", "Apple Maps"],
       ["archive", "archive.ph"],
@@ -169,5 +243,5 @@ const openIn = (() => {
     })),
     icons: {}
   };
-  return { presets, defaults, parseDomains, parsePattern, templateOrigin, expand, applies, destination };
+  return { presets, services, instances, trackService, defaults, parseDomains, parsePattern, templateOrigin, expand, applies, destination };
 })();

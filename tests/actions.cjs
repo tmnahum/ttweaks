@@ -479,6 +479,53 @@ async function testOpenIn(browser, page, popup) {
   await visit("https://www.reddit.com/r/test/");
   assert.equal(await monochrome.isChecked(), false);
   assert.match(await button("Old Reddit").locator("img").getAttribute("src"), /old\.reddit\.com\.ico$/);
+  await popup.route("https://genius.com/api/search/song?*", route => {
+    const query = new URL(route.request().url()).searchParams.get("q");
+    if (query !== "Forss Flickermood") return route.fulfill({ status: 403 });
+    const hits = ["Remix", "Flickermood"].map(title => ({ result: {
+      primary_artist: { name: "Forss" }, title, url: "https://genius.com/Forss-" + title.toLowerCase() + "-lyrics"
+    } }));
+    return route.fulfill({ json: { response: { sections: [{ hits }] } } });
+  });
+  await page.route("https://www.youtube.com/watch?*", route => route.fulfill({
+    contentType: "text/html", body: '<meta itemprop="genre" content="' +
+      (route.request().url().endsWith("song") ? "Music" : "Education") + '"><title>Artist - Song (Official Music Video) - YouTube</title>'
+  }));
+  await visit("https://www.youtube.com/watch?v=song");
+  await button("Genius").waitFor();
+  await checkNewTab("Genius", "https://genius.com/search?q=Artist%20Song");
+  await visit("https://www.youtube.com/watch?v=talk");
+  await button("archive.ph").waitFor();
+  assert(!await button("Genius").isVisible());
+  await page.unroute("https://www.youtube.com/watch?*");
+  for (const [url, body, query] of [
+    ["https://soundcloud.com/forss/flickermood?si=abc",
+      '<title>Stream Flickermood by Forss | Listen online for free on SoundCloud</title>' +
+      '<meta property="og:title" content="Flickermood"><div class="soundTitle__username">Forss<svg><title>Verified</title></svg></div>',
+      "https://genius.com/Forss-flickermood-lyrics"],
+    ["https://open.spotify.com/track/current",
+      '<meta property="og:title" content="Earlier"><meta property="og:url" content="https://open.spotify.com/track/old">' +
+      '<div data-testid="track-page"><h1>One More Time</h1><a href="/artist/1">Daft Punk</a></div>',
+      "Daft Punk One More Time"],
+    ["https://music.youtube.com/watch?v=abc",
+      '<ytmusic-player-bar><span class="title">A &amp; B</span><div class="byline"><a>Artist</a></div></ytmusic-player-bar>',
+      "Artist A & B"]
+  ]) {
+    await page.route(url, route => route.fulfill({ contentType: "text/html", body }), { times: 1 });
+    await visit(url);
+    await button("Genius").waitFor();
+    await checkNewTab("Genius", query.startsWith("https:") ? query : "https://genius.com/search?q=" + encodeURIComponent(query));
+  }
+  await visit("https://www.reddit.com/r/test/");
+  await popup.evaluate(() => chrome.storage.local.set({
+    "website.openIn.rules": [{ id: "publication", ...openIn.presets.find(rule => rule.convert === "publication") }]
+  }));
+  await popup.route("https://substack.com/api/v1/posts/by-id/123", route => route.fulfill({
+    json: { post: { canonical_url: "https://journal.test/p/story" } }
+  }));
+  await visit("https://substack.com/home/post/p-123");
+  await checkNewTab("Substack publication", "https://journal.test/p/story");
+  await visit("https://www.reddit.com/r/test/");
   // Start the custom list tests with a single saved Wayback shortcut.
   await popup.evaluate(() => chrome.storage.local.set({
     "website.openIn.rules": [{ id: "wayback", ...openIn.presets[0], iconOnly: true }]
@@ -538,8 +585,34 @@ async function testOpenIn(browser, page, popup) {
       window.fetch = original;
     }
   }), "a large response is cancelled even without Content-Length");
+  await preset.selectOption("Find discussions");
+  const engine = manager.getByLabel("Search engine");
+  assert.equal(await engine.inputValue(), "Google discussions");
+  await engine.selectOption({ label: "DuckDuckGo" });
+  assert.equal(await template.inputValue(), "https://duckduckgo.com/?q=%22%u%22");
+  await save();
+  await row("DuckDuckGo discussions").getByText("Edit").click();
+  assert.equal(await engine.inputValue(), "DuckDuckGo discussions");
+  await manager.locator("#cancel").click();
+  await row("DuckDuckGo discussions").locator(".delete").click();
+  await row("DuckDuckGo discussions").waitFor({ state: "detached" });
+  await preset.selectOption("Redlib");
+  await manager.locator("#instance").selectOption("redlib.r4fo.com");
+  assert.equal(await template.inputValue(), "https://redlib.r4fo.com%p");
+  await preset.selectOption("Music streaming");
+  await manager.locator("#service").selectOption("SoundCloud");
+  assert.equal(await manager.locator("#sources input:checked").count(), 8);
+  assert(!await manager.locator("#sources").getByText("SoundCloud").count());
+  await manager.getByLabel("Spotify", { exact: true }).uncheck();
+  await save();
+  await row("SoundCloud").getByText("Edit").click();
+  assert.equal(await manager.locator("#service").inputValue(), "SoundCloud");
+  assert(!await manager.getByLabel("Spotify", { exact: true }).isChecked());
+  await manager.locator("#cancel").click();
+  await row("SoundCloud").locator(".delete").click();
+  await row("SoundCloud").waitFor({ state: "detached" });
   for (const label of ["archive.ph", "Old Reddit", "shitter.privacy2026.st"]) {
-    await preset.selectOption({ label });
+    await preset.selectOption(label);
     assert.equal(await name.inputValue(), label);
     assert(!await automatic.isChecked());
     assert(await iconOnly.isChecked());
@@ -570,10 +643,18 @@ async function testOpenIn(browser, page, popup) {
   await manager.locator("#cancel").click();
   assert(await iconOnly.isChecked());
   await manager.bringToFront();
-  for (const label of ["Google Translate", "Kagi Translate", "github.dev"]) {
-    await preset.selectOption({ label });
+  for (const provider of ["Google Translate", "Kagi Translate"]) {
+    await preset.selectOption("Translate");
+    await manager.locator("#service").selectOption(provider);
+    assert.equal(await name.inputValue(), provider);
     await save();
+    await row(provider).getByText("Edit").click();
+    assert.equal(await preset.inputValue(), "Translate");
+    assert.equal(await manager.locator("#service").inputValue(), provider);
+    await manager.locator("#cancel").click();
   }
+  await preset.selectOption("github.dev");
+  await save();
   await visit("https://github.com/example/repo/blob/main/index.js#L20");
   await checkNewTab("github.dev", "https://github.dev/example/repo/blob/main/index.js#L20");
   await checkNewTab("Google Translate", "https://translate.google.com/translate?sl=auto&tl=en&u=" +
@@ -684,7 +765,7 @@ async function testOpenIn(browser, page, popup) {
   await manager.bringToFront();
   const location = "https://www.google.com/maps/place/Union+Square/@42,-71,12z/data=!3d40.735!4d-73.99";
   const apple = "https://maps.apple.com/place?coordinate=40.735%2C-73.99&name=Union+Square";
-  await preset.selectOption({ label: "Google Maps → Apple Maps" });
+  await preset.selectOption({ label: "Maps" });
   assert(!await template.isVisible());
   await manager.locator("#example summary").click();
   await domains.fill("google.co.uk");
@@ -694,7 +775,8 @@ async function testOpenIn(browser, page, popup) {
   await sample.fill(location);
   assert.equal(await result.innerText(), apple);
   await save();
-  await preset.selectOption({ label: "Apple Maps → Google Maps" });
+  await preset.selectOption({ label: "Maps" });
+  await manager.locator("#service").selectOption("Google Maps");
   await save();
   await visit("https://www.google.com/search?q=Union+Square");
   assert(!await button("Apple Maps").isVisible());
@@ -735,7 +817,8 @@ async function testOpenIn(browser, page, popup) {
   await manager.bringToFront();
   for (const label of ["YouTube player", "Apple Maps", "Google Maps"]) {
     await row(label).getByText("Edit").click();
-    assert.equal(await preset.inputValue(), label);
+    assert.equal(await preset.inputValue(), label.endsWith(" Maps") ? "Maps" : label);
+    if (label.endsWith(" Maps")) assert.equal(await manager.locator("#service").inputValue(), label);
     await automatic.check();
     await save();
   }

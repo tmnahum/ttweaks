@@ -66,20 +66,148 @@ async function removeOverlay(tabId) {
   }
 }
 
-function showDestinations({ tabId, page }, { enabled, rules, icons, monochrome }) {
+// Runs in the active tab's isolated world. Ignore metadata left behind by
+// client-side navigation when the page identifies a different track.
+function readTrack(href) {
+  if (location.href !== href) return null;
+  const meta = key => document.querySelector('meta[property="' + key + '"],meta[itemprop="' + key + '"],meta[name="' + key + '"]')?.content;
+  const youtube = /(^|\.)youtube\.com$/.test(location.hostname);
+  const id = new URL(location.href).searchParams.get("v");
+  const videoId = meta("videoId") || meta("identifier");
+  const stale = youtube && videoId && videoId !== id;
+  let music = !stale && (meta("genre") === "Music" || meta("og:type") === "music.song");
+  const video = youtube && document.querySelector("#movie_player video");
+  if (video) {
+    // Reuse the extension’s player classifier after YouTube navigates in place.
+    const receive = event => { music = event.detail === "music"; };
+    video.addEventListener("ttweaks-videospeed-type", receive, { once: true });
+    video.dispatchEvent(new CustomEvent("ttweaks-videospeed-query", { composed: true, detail: "video" }));
+    video.removeEventListener("ttweaks-videospeed-type", receive);
+  }
+  const text = selector => {
+    const element = document.querySelector(selector);
+    return (element?.content || element?.textContent || "").trim();
+  };
+  const spotify = location.hostname === "open.spotify.com";
+  const soundcloud = /(^|\.)soundcloud\.com$/.test(location.hostname);
+  const pagePath = path => path.replace(/^\/intl-[\w-]+\//, "/").replace(/\/$/, "");
+  const canonical = meta("og:url") || document.querySelector('link[rel="canonical"]')?.href;
+  const oldTrack = (spotify || soundcloud) && canonical && URL.canParse(canonical) &&
+    pagePath(new URL(canonical).pathname) !== pagePath(location.pathname);
+  const og = !stale && !oldTrack && meta("og:title");
+  let title = og || document.title;
+  let artist = "";
+  if (spotify) {
+    title = text('[data-testid="track-page"] h1') || title;
+    artist = text('[data-testid="track-page"] a[href*="/artist/"]') ||
+      (!oldTrack && (meta("music:musician_description") || meta("og:description")?.match(/^(.+?) · /)?.[1]));
+  } else if (soundcloud) {
+    const stream = document.title.match(/^Stream (.+) by (.+?) \| /i);
+    title = text(".soundTitle__title") || og || stream?.[1] || document.title;
+    // The verified badge contains an SVG title that is part of textContent.
+    const username = document.querySelector(".soundTitle__username")?.cloneNode(true);
+    username?.querySelectorAll(".verifiedBadge, svg").forEach(badge => badge.remove());
+    artist = username?.textContent.trim().split("\n")[0] || stream?.[2];
+  } else if (youtube) {
+    if (location.hostname === "music.youtube.com") {
+      title = text("ytmusic-player-bar .title") || title;
+      artist = text("ytmusic-player-bar .byline a");
+    } else {
+      title = text("ytd-watch-metadata h1") || title;
+      const channel = text("ytd-watch-metadata #channel-name a") || text('[itemprop="author"] [itemprop="name"]');
+      if (/ - Topic$/i.test(channel)) artist = channel.replace(/ - Topic$/i, "");
+    }
+    title = title.replace(/^\(\d+\)\s*/, "")
+      .replace(/\s*[(\[](?:official )?(?:music video|video|audio|lyric video|lyrics|visualizer)[\])]/gi, "")
+      .replace(/\s+[-–—]\s+(?!(?:YouTube)(?: Music)?$)/g, " ");
+  }
+  title = title.replace(/\s+(?:[|–-] |on )(?:Spotify|YouTube(?: Music)?|SoundCloud|Apple Music|Deezer|TIDAL|Amazon Music).*$/i, "")
+    .replace(/\s*[-–]\s*song(?:, lyrics, and music video| and lyrics) by /i, " ")
+    .replace(/\s+/g, " ").trim();
+  if (!title || /^(?:Spotify|SoundCloud|YouTube(?: Music)?|Apple Music Web Player)$/i.test(title)) return null;
+  if (!artist && !oldTrack && !stale) artist = meta("music:musician_description") || text('[itemprop="byArtist"] [itemprop="name"]');
+  artist = artist?.trim() || "";
+  return { title, music, artist: title.toLowerCase().includes(artist.toLowerCase()) ? "" : artist };
+}
+
+async function currentTrack(tabId, page) {
+  try {
+    const [frame] = await scripting.executeScript({ target: { tabId }, func: readTrack, args: [page.href] });
+    return frame.result;
+  } catch {
+    return null;
+  }
+}
+
+// Only resolve on click. A title alone, ambiguous matches or a blocked
+// lookup should leave the user with the original Genius search.
+async function geniusLyrics(search) {
+  const query = search.searchParams.get("q");
+  const normalize = value => value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  try {
+    const endpoint = new URL("/api/search/song", search);
+    endpoint.searchParams.set("q", query);
+    const response = await fetch(endpoint, {
+      credentials: "omit", redirect: "error", signal: AbortSignal.timeout(2500)
+    });
+    if (!response.ok) return search;
+    const { response: results } = await response.json();
+    const hits = results.sections?.flatMap(section => section.hits) ?? results.hits ?? [];
+    const matches = new Set();
+    for (const { result } of hits) {
+      const artist = result?.primary_artist?.name;
+      if (!artist || !result.title || !result.url) continue;
+      if (normalize(artist + " " + result.title) !== normalize(query)) continue;
+      const url = new URL(result.url);
+      if (url.origin === search.origin && !url.username && !url.password && /^\/[^/]+-lyrics$/.test(url.pathname)) {
+        matches.add(url.href);
+      }
+    }
+    if (matches.size === 1) return new URL([...matches][0]);
+  } catch {
+    // Genius may return a verification page or time out.
+  }
+  return search;
+}
+
+async function publicationURL(endpoint) {
+  const response = await fetch(endpoint, { credentials: "omit", redirect: "error" });
+  if (!response.ok) throw new Error();
+  const { post } = await response.json();
+  const url = new URL(post.canonical_url);
+  if (url.protocol !== "https:" || url.username || url.password || !url.pathname.startsWith("/p/")) throw new Error();
+  return url;
+}
+
+let destinationVersion = 0;
+async function showDestinations({ tabId, page }, { enabled, rules, icons, monochrome }) {
+  const version = ++destinationVersion;
   destinations.replaceChildren();
   if (!enabled || !page) return;
+  const needTrack = rules.some(rule => rule.convert === "music" && openIn.applies(rule, page) &&
+    openIn.trackService(rule, page));
+  const track = needTrack && await currentTrack(tabId, page);
+  if (version !== destinationVersion) return;
   for (const rule of rules) {
-    const target = openIn.destination(rule, page);
+    const target = openIn.destination(rule, page, track);
     if (!target) continue;
     const button = element(destinations, "button");
     siteIcons.render(button, rule, icons, monochrome);
-    button.title += "\n" + target.href;
+    if (rule.convert !== "publication") button.title += "\n" + target.href;
     button.addEventListener("click", async () => {
       try {
         // The site may have changed its path since the popup opened.
         const url = await tabURL(await tabs.get(tabId));
-        const next = url && openIn.destination(rule, url);
+        let next = url && openIn.destination(rule, url, rule.convert === "music" && await currentTrack(tabId, url));
+        if (next?.origin === "https://genius.com" && rule.convert === "music") {
+          button.disabled = true;
+          try {
+            next = await geniusLyrics(next);
+          } finally {
+            button.disabled = false;
+          }
+        }
+        if (next && rule.convert === "publication") next = await publicationURL(next);
         if (!next) throw new Error();
         await tabs.create({ url: next.href });
       } catch {
@@ -87,6 +215,7 @@ function showDestinations({ tabId, page }, { enabled, rules, icons, monochrome }
       }
     });
   }
+  if (needTrack) showSection(pageSection, false);
 }
 
 toggleAll.addEventListener("click", async () => {
@@ -267,8 +396,8 @@ async function addTweak(id, tweak, site) {
   });
   if (id === "website.openIn" && site.page) {
     tabs.onUpdated.addListener((tabId, change) => {
-      if (tabId !== site.tabId || !change.url) return;
-      const page = new URL(change.url);
+      if (tabId !== site.tabId || !(change.url || change.title || change.status === "complete")) return;
+      const page = new URL(change.url || site.page);
       if (page.origin !== site.page.origin) return;
       site.page = page;
       if (current?.enabled) {

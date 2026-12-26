@@ -127,15 +127,16 @@ return after navigation, and restores scrolling on mobile. It also hides
 embedded Google One Tap popups across sites. Browser-owned prompts are
 outside the page. Uncheck this option to keep just the manual button.
 
-**Open in** starts with five icon-only shortcuts in order — Old Reddit,
+**Open in** starts with six icon-only shortcuts in order — Old Reddit, Genius,
 shitter.privacy2026.st, Apple Maps, archive.ph and Kagi Translate.
 Only shortcuts that match the current page appear. **Monochrome icons** is on
 by default and uses theme-colored outlines for presets and grayscale custom favicons. Choose **Manage
 buttons** to add, edit, reorder, turn off or delete buttons. Clicking a
 button opens its destination in a new tab. Presets include Wayback Machine,
-archive.ph, Old Reddit, shitter.privacy2026.st for X and Twitter, github.dev,
-Google Translate and Kagi Translate. The Google Translate template uses
-English by default. Change `tl=en` to choose another language.
+archive.ph, Old Reddit, shitter.privacy2026.st for X and Twitter, and github.dev.
+Choose **Translate** and select Google Translate or Kagi Translate under
+**Open in**. Google Translate defaults to English. Change `tl=en` to choose
+another language.
 
 New buttons start with **Favicon only** checked. Uncheck it to show a
 text label. Icons share a row in the toolbar. Hover to see the name and
@@ -146,9 +147,24 @@ destination without cookies, a referrer or the current page URL. The icon
 is cached locally until its last icon-only button is removed or changed.
 If the icon is unavailable, the button shows its initial.
 
+- **Genius** and **Music streaming** search by track title and artist when
+  available. Choose a destination and uncheck any sources you want to skip.
+  The supported services are Spotify, SoundCloud, Apple Music, YouTube Music,
+  YouTube, Deezer, TIDAL, Amazon Music and Bandcamp. On regular YouTube,
+  the video must be identified as music by the player or Music category.
+  Genius opens the lyrics directly when it finds one exact artist and title
+  match. Otherwise it opens the search page.
+- **Redlib**, **Invidious** and **Nitter / Shitter** offer a choice of public
+  instances. Pick one you trust. Availability varies.
+- **Substack publication** looks up a reader or inbox post ID on Substack
+  when clicked and opens the original publication, including custom domains.
+  This and the music shortcuts are manual.
+- **Find discussions** searches for the full URL in double quotes. Choose
+  Google, DuckDuckGo, Bing, Brave Search or Kagi under **Search engine**. Avoid searching for private links.
+- **VirusTotal** searches for the full URL. Avoid submitting private links.
 - **YouTube Shorts → regular video** opens a Short in the regular player
   and keeps timestamps, playlists and the fragment.
-- **Google Maps → Apple Maps** and **Apple Maps → Google Maps** convert
+- **Maps** lets you choose Apple Maps or Google Maps. It converts
   searches, pins, map centers and directions, including stops and travel
   modes when available. The Google preset matches `google.com` by default.
   Add regional domains such as `google.co.uk` under **Show on domains**.

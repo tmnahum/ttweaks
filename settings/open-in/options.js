@@ -22,9 +22,72 @@ let icons = {};
 let editing;
 let feedbackTimer;
 
-for (const rule of openIn.presets) preset.add(new Option(rule.label ?? rule.name, rule.name));
-const selectedPreset = () => openIn.presets.find(item => item.name === preset.value);
+const service = $("#service");
+const instance = $("#instance");
+const sources = $("#sources");
+const groups = new Map([
+  ["Find discussions", openIn.presets.filter(rule => rule.engine)],
+  ["Translate", openIn.presets.filter(rule => ["Google Translate", "Kagi Translate"].includes(rule.name))],
+  ["Maps", openIn.presets.filter(rule => ["toApple", "toGoogle"].includes(rule.convert))],
+  ["Music streaming", openIn.presets.filter(rule => rule.convert === "music" && rule.name !== "Genius")]
+]);
+const groupFor = rule => [...groups].find(([, items]) => items.includes(rule))?.[0];
+for (const rule of openIn.presets) {
+  const group = groupFor(rule);
+  if (group && groups.get(group)[0] !== rule) continue;
+  preset.add(new Option(group || rule.label || rule.name, group || rule.name));
+}
+const selectedPreset = () => openIn.presets.find(item =>
+  item.name === (groups.has(preset.value) ? service.value : preset.value));
 
+function configure(rule) {
+  const group = groups.get(preset.value);
+  $("#service-field").hidden = !group;
+  $("#service-field label").textContent = rule?.engine ? "Search engine" : "Open in";
+  service.replaceChildren(...(group ?? []).map(item => new Option(item.engine ?? item.name, item.name)));
+  if (group && rule) service.value = rule.name;
+  const hosts = Object.hasOwn(openIn.instances, rule?.name) ? openIn.instances[rule.name] : [];
+  $("#instance-field").hidden = !hosts.length;
+  instance.replaceChildren(...hosts.map(host => new Option(host, host)));
+}
+
+function setSources(rule, saved) {
+  sources.replaceChildren();
+  const music = rule?.convert === "music";
+  const maps = preset.value === "Maps";
+  sources.hidden = !music && !maps;
+  $("#domain-fields").hidden = music || rule?.convert === "publication";
+  if (sources.hidden) return;
+  const legend = document.createElement("legend");
+  legend.textContent = "Show on";
+  sources.append(legend);
+  const choices = music ? openIn.services.filter(item => rule.domains.includes(item.host)) :
+    [{ name: rule.convert === "toApple" ? "Google Maps" : "Apple Maps", host: rule.domains[0] }];
+  for (const { name, host } of choices) {
+    const label = document.createElement("label");
+    label.className = "check";
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.value = host;
+    input.checked = music ? saved.domains.includes(host) : true;
+    input.required = maps;
+    label.append(input, name);
+    sources.append(label);
+  }
+}
+
+instance.onchange = () => {
+  template.value = "https://" + instance.value + "%p";
+  if (openIn.instances["shitter.privacy2026.st"].includes(nameInput.value)) nameInput.value = instance.value;
+  preview();
+};
+service.onchange = () => {
+  const next = selectedPreset();
+  if (next.convert) return fill(next);
+  if (groups.get(preset.value).some(item => item.name === nameInput.value)) nameInput.value = next.name;
+  template.value = next.template;
+  preview();
+};
 function status(text, error = false) {
   const line = $(".feedback span");
   line.textContent = text;
@@ -39,13 +102,15 @@ function status(text, error = false) {
 function draft() {
   return {
     name: nameInput.value.trim(), iconOnly: iconOnly.checked,
-    domains: openIn.parseDomains(domains.value), automatic: automatic.checked,
+    domains: selectedPreset()?.convert === "music" ?
+      [...sources.querySelectorAll(":checked")].map(input => input.value) : openIn.parseDomains(domains.value), automatic: automatic.checked,
     template: template.value.trim(), pattern: pattern.value.trim(), carry: carry.checked,
     convert: selectedPreset()?.convert ?? ""
   };
 }
 
 function exampleURL(rule) {
+  if (rule.convert === "music") return openIn.services.find(item => rule.domains.includes(item.host))?.example || "";
   const example = selectedPreset()?.example;
   if (example) {
     const page = new URL(example);
@@ -58,6 +123,8 @@ function exampleURL(rule) {
 
 function preview() {
   const rule = draft();
+  sources.querySelector("input")?.setCustomValidity(rule.convert === "music" && !rule.domains.length ?
+    "Choose at least one music service." : "");
   const parsed = openIn.parsePattern(rule.pattern);
   const captures = new Map();
   for (const key of parsed?.names ?? []) captures.set(key, "sample");
@@ -83,9 +150,9 @@ function preview() {
   } catch {
     // Keep the preview local while the user types.
   }
-  const target = page && openIn.destination(rule, page);
+  const target = page && openIn.destination(rule, page, { title: "Song", artist: "Artist", music: true });
   output.classList.toggle("no-match", !target);
-  output.textContent = target?.href ?? (pattern.validationMessage || template.validationMessage ||
+  output.textContent = target && rule.convert === "publication" ? "Open the original publication for this post" : target?.href ?? (pattern.validationMessage || template.validationMessage ||
     domains.validationMessage || (!page ? "Enter a complete test URL." : "This button won’t appear for this URL."));
 }
 
@@ -98,7 +165,20 @@ function fill(rule) {
   matching.open = Boolean(pattern.value || carry.checked);
   const fields = $("#template-fields");
   fields.hidden = fields.disabled = Boolean(rule?.convert);
-  $("#map-hint").hidden = !rule?.convert;
+  const chosen = selectedPreset();
+  setSources(chosen, rule);
+  if (instance.options.length) instance.value = new URL(openIn.templateOrigin(rule.template)).hostname;
+  $("#map-hint").hidden = preset.value !== "Maps";
+  const manual = ["music", "publication"].includes(rule?.convert);
+  automatic.closest("label").hidden = automatic.disabled = manual;
+  const hint = $("#service-hint");
+  hint.hidden = !manual && !chosen?.engine && chosen?.name !== "VirusTotal";
+  hint.textContent = chosen?.engine ?
+    "Search for the full URL in double quotes. Avoid sharing private links." :
+    rule?.convert === "music" ?
+    "Search by track title and artist on click. YouTube videos must be categorized as Music. Preview uses a sample song." :
+    rule?.convert === "publication" ? "On click, ask Substack for the original publication link." :
+    "VirusTotal receives the full URL. Avoid sharing private links.";
   domains.value = rule?.domains.join(", ") ?? "";
   automatic.checked = Boolean(rule?.automatic);
   testURL.value = "";
@@ -112,16 +192,22 @@ function edit(rule) {
   $("#editor-title").textContent = rule ? "Edit button" : "New button";
   save.textContent = rule ? "Save changes" : "Add button";
   $("#cancel").hidden = !rule;
-  const match = rule && openIn.presets.find(item => rule.convert ? item.convert === rule.convert :
+  const match = rule && openIn.presets.find(item => rule.convert ? item.convert === rule.convert &&
+    (rule.convert !== "music" || item.template === rule.template) :
+    openIn.instances[item.name]?.some(host => rule.template === "https://" + host + "%p") ||
     item.template === rule.template && (item.pattern ?? "") === (rule.pattern ?? ""));
-  preset.value = match?.name ?? "";
+  preset.value = groupFor(match) ?? match?.name ?? "";
+  configure(match);
   fill(rule);
   if (rule) nameInput.focus();
 }
 
-preset.addEventListener("change", () => fill(selectedPreset()));
+preset.addEventListener("change", () => {
+  configure(groups.get(preset.value)?.[0] ?? selectedPreset());
+  fill(selectedPreset());
+});
 pattern.addEventListener("invalid", () => { matching.open = true; });
-for (const field of [template, pattern]) field.addEventListener("input", () => { preset.value = ""; });
+for (const field of [template, pattern]) field.addEventListener("input", () => { preset.value = ""; configure(); $("#service-hint").hidden = true; });
 form.addEventListener("input", preview);
 $("#cancel").addEventListener("click", () => edit());
 

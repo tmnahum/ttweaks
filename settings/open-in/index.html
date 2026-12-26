@@ -43,6 +43,11 @@
       <label for="preset">Preset</label>
       <select id="preset"><option value="">Custom</option></select>
 
+      <div id="service-field" hidden><label for="service">Open in</label><select id="service"></select></div>
+      <div id="instance-field" hidden><label for="instance">Instance</label><select id="instance"></select></div>
+      <fieldset id="sources" hidden></fieldset>
+      <p id="service-hint" hidden></p>
+
       <div class="field-heading">
         <label for="name">Button name</label>
         <label class="check"><input type="checkbox" id="icon-only" checked> Favicon only</label>
@@ -66,10 +71,12 @@
       </fieldset>
       <p id="map-hint" hidden>Converts searches, pins, map centers and directions. A place ID alone can’t be converted.</p>
 
+      <div id="domain-fields">
       <label for="domains">Show on domains</label>
       <input type="text" id="domains" placeholder="All websites" spellcheck="false"
         autocapitalize="none" aria-describedby="domain-hint">
       <p id="domain-hint">Separate domains with commas. Subdomains are included.</p>
+      </div>
 
       <label class="check"><input type="checkbox" id="automatic"> Redirect automatically</label>
       <p id="redirect-hint">Choose at least one domain. Redirects replace the current tab. Only share URLs, including private links, with services you trust.</p>
