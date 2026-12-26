@@ -11,7 +11,7 @@
 </head>
 <body>
   <header><h1>Backups</h1><a href="index.html">ttweaks settings</a></header>
-  <p>Includes notes, their addresses and hourly screen time by site. Files are plain text and survive uninstall. Use a private folder outside cloud sync.</p>
+  <p>Includes notes, their addresses and screen time totals and activity timestamps by site. Files are plain text and survive uninstall. Use a private folder outside cloud sync.</p>
   <article id="automatic" hidden>
     <h2>Automatic backups and sync</h2>
     <p>Choose the same private folder in each Chromium browser to sync notes and screen time. Each profile writes a separate file and reads the others after note edits and every five minutes. Edits and deletions sync too. Only connect a folder you trust.</p>
@@ -25,7 +25,7 @@
   </article>
   <article>
     <h2>Transfer or restore</h2>
-    <p>After reinstalling or switching browsers, open a backup file here. Existing notes are kept. Sync files combine time by profile. For ordinary exports, the larger matching hourly counter wins. Restoring leaves tracking and note settings unchanged.</p>
+    <p>After reinstalling or switching browsers, open a backup file here. Existing notes are kept. The dashboard counts overlapping activity intervals once. Older files without profile information keep the larger matching hourly total. Restoring leaves tracking and note settings unchanged.</p>
     <div>
       <button id="restore">Restore from file</button>
       <input type="file" accept=".json,application/json" hidden>

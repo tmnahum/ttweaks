@@ -125,7 +125,7 @@ async function test(ff) {
   await go(settings + "screentime/index.html");
   await wait(() => document.querySelector("#empty")?.textContent.includes("Collection is off"));
   await click('[data-days="7"]');
-  await wait(() => document.querySelector("#title").textContent === "Foreground by day");
+  await wait(() => document.querySelector("#title").textContent === "Screen time by day");
   await loadPanel();
 
   async function consent(accept) {
@@ -150,7 +150,7 @@ async function test(ff) {
   await click("#toggle-all");
   await consent(false);
   await wait(() => document.querySelector("#toggle-all").textContent === "Disable all");
-  assert.equal(await run(() => document.querySelectorAll('main [role="switch"]:checked').length), 7);
+  assert.equal(await run(() => document.querySelectorAll('main [role="switch"]:checked').length), 8);
   await loadPanel();
   await click("#toggle-all");
   await wait(() => document.querySelector("#toggle-all").textContent === "Enable all");
@@ -158,7 +158,7 @@ async function test(ff) {
   await click("#toggle-all");
   await consent(true);
   await wait(() => document.querySelector("#toggle-all").textContent === "Disable all");
-  assert.equal(await run(() => document.querySelectorAll('main [role="switch"]:checked').length), 8);
+  assert.equal(await run(() => document.querySelectorAll('main [role="switch"]:checked').length), 9);
   const tab = (await call("/window/new", { type: "tab" })).handle;
   const save = async changes => {
     await focus(panel);

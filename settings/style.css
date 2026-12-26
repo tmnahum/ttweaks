@@ -117,7 +117,8 @@ main #volume { margin-top: 10px; }
 #volume .scale button { background: transparent; border: 0; color: var(--muted); font: inherit; font-size: 13px; padding: 2px 6px; }
 #volume .scale button:hover, #volume .scale button:focus-visible { color: var(--accent); text-decoration: underline; }
 
-#note-scope { justify-self: start; font: inherit; }
+#note-scope { justify-self: start; margin-left: 0; text-align: left; font: inherit; }
+#note-scope:not([hidden]) { display: block; }
 #website #note-scope { margin-top: 8px; }
 .note {
   box-sizing: border-box;

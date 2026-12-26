@@ -33,9 +33,12 @@ async function testNotes(page, popup) {
   const scope = await popup.locator("#note-scope").boundingBox();
   assert(volume.y + volume.height <= textbox.y);
   assert(textbox.y + textbox.height <= scope.y);
+  assert.equal(scope.x, textbox.x);
   await editor.fill("Site-wide");
+  await popup.locator("#note-scope").focus();
   await popup.selectOption("#note-scope", "website");
   await site.waitFor();
+  assert.equal((await popup.locator("#note-scope").boundingBox()).x, (await site.boundingBox()).x);
   await site.blur();
   await popup.locator('[name="volume"][value="off"]').check();
   await add.click();

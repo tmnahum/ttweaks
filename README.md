@@ -32,7 +32,7 @@ Chromium browsers have a separate file access switch as well.
 ### Screentime
 
 Turn on **Collect screentime analytics** under **All sites** to start saving
-hourly totals on this device. Only the focused HTTP or HTTPS tab counts as
+activity intervals and hourly totals on this device. Only the focused HTTP or HTTPS tab counts as
 foreground time. Private tabs are excluded. After 60 seconds without device
 input, time goes into a separate idle counter. A locked device also counts
 as away when the browser reports it. Watching without touching the keyboard
@@ -58,9 +58,25 @@ chart and searchable website rankings. Each view separates active, idle
 and locked time. The dashboard refreshes every minute while visible.
 Turning collection off keeps existing totals available in the dashboard.
 
+**Screen time** counts each moment once across synced profiles, including
+playback outside the browser. Active use wins over idle, then locked time.
+Within the same state, the focused page wins over playback. If two pages
+are active, the more recently started interval wins, with a stable tie
+break for simultaneous starts. Keep device clocks synchronized.
+
+**Video while browsing** shows the part of foreground time that overlaps
+PiP or background video. The table lists video sites and the chart uses
+the focused page’s device state. For example, 20 minutes of PiP during
+30 minutes of browsing gives 30 minutes of screen time and 20 minutes of
+video while browsing. The views overlap, so don't add the cards together.
+Older hourly totals remain in the four individual views. They lack the
+timing information needed for the two new views.
+
 The extension’s local IndexedDB database `screentime` stores milliseconds
 in `totals`, keyed by UTC hour start (Unix milliseconds), hostname, mode
 (`foreground`, `video`, `backgroundVideo` or `pip`) and device state (`active`, `idle` or `locked`).
+The `intervals` store adds a random profile ID to each key and records
+start and end times in milliseconds relative to that hour.
 It stores no page paths, titles or query strings for this feature.
 
 ### Volume
@@ -149,9 +165,9 @@ leaves files on disk.
 - Note edits and deletions propagate. For conflicts the most recently
   recorded change wins, with profile ID breaking ties. Export a copy before
   connecting profiles with conflicting notes.
-- Matching hourly counters add each profile’s contribution once, even if
-  activity overlaps. History copied manually between profiles before sync
-  has no source information and can count twice.
+- Update each browser to sync activity intervals. The dashboard counts
+  overlapping intervals once per view. Older hourly counters still add
+  across profiles and can double-count overlapping or manually copied history.
 - Settings and the 2FA vault stay separate. Enable Notes and screen time
   collection independently in each browser.
 
@@ -159,7 +175,7 @@ Firefox supports **Export a copy** and **Restore from file** only. Manual
 restore keeps existing notes. Sync files merge counters by source. Older
 backups without source information keep the larger matching hourly value.
 
-Files contain plain-text notes, URLs or hosts and screen time totals. Sync
+Files contain plain-text notes, URLs or hosts, screen time totals and activity timestamps. Sync
 files retain the addresses of deleted notes to prevent older copies from
 bringing them back. Keep the folder outside cloud sync for local-only storage.
 Uninstalling does not remove files. Delete them when no longer needed.
