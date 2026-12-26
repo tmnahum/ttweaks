@@ -51,7 +51,13 @@ events to the extension. The extension checkpoints once a minute and on
 state changes. Closing the browser may lose the last partial minute.
 Gaps over 90 seconds are skipped to avoid counting sleep.
 
-Turning collection off keeps existing totals. There is no dashboard yet.
+Choose **Open dashboard** beneath the collection switch to see hourly
+activity for a day or daily totals for 7 or 30 days. Use the arrows to
+browse earlier periods. Select a browsing or playback total to update the
+chart and searchable website rankings. Each view separates active, idle
+and locked time. The dashboard refreshes every minute while visible.
+Turning collection off keeps existing totals available in the dashboard.
+
 The extension’s local IndexedDB database `screentime` stores milliseconds
 in `totals`, keyed by UTC hour start (Unix milliseconds), hostname, mode
 (`foreground`, `video`, `backgroundVideo` or `pip`) and device state (`active`, `idle` or `locked`).
@@ -442,7 +448,7 @@ translation and Maps conversions without a browser. Run `node tests/live.cjs`
 to replay delivery timing and jitter.
 With `playwright-core` available to Node.js and `CHROME_PATH` set to a
 Chromium binary that supports unpacked extensions, run `node tests/website.cjs`,
-`node tests/actions.cjs`, `node tests/screentime.cjs`, `node tests/youtube.cjs` and `node tests/videospeed.cjs`.
+`node tests/actions.cjs`, `node tests/screentime.cjs`, `node tests/dashboard.cjs`, `node tests/youtube.cjs` and `node tests/videospeed.cjs`.
 The actions suite covers Reddit-style dialogs, mobile swipes, One Tap,
 favicon loading and privacy, button editing, URL previews, in-page navigation
 and redirect loops. The last test uses

@@ -5,22 +5,11 @@
   const hour = 3600000;
   const idleSeconds = 60;
 
-  // Store sparse hourly counters outside storage.local so history doesn't
-  // consume the settings quota or broadcast every write to content scripts.
-  function database() {
-    return new Promise((resolve, reject) => {
-      const request = indexedDB.open(key, 1);
-      request.onupgradeneeded = () => request.result.createObjectStore("totals");
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-  }
-
   async function record(previous, now) {
     if (!previous || (!previous.host && !previous.media?.length) || now <= previous.at) return;
     // Missed alarms during suspend must not turn into hours of activity.
     if (now - previous.at > 90000) return;
-    const db = await database();
+    const db = await openScreentime();
     try {
       await new Promise((resolve, reject) => {
         const transaction = db.transaction("totals", "readwrite");

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Screentime · ttweaks</title>
+  <link rel="icon" href="../icons/t-32.png">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="dashboard.css">
+  <script defer src="../../shared/catalog.js"></script>
+  <script defer src="../../shared/screentime-db.js"></script>
+  <script defer src="dashboard.js"></script>
+</head>
+<body>
+  <header>
+    <a href="../index.html"><img src="../icons/t-48.png" width="22" height="22" alt="">ttweaks</a>
+    <label>Collect screentime analytics <input type="checkbox" role="switch" disabled></label>
+  </header>
+  <main>
+    <div class="row heading">
+      <h1>Screentime</h1>
+      <div class="period" role="group" aria-label="Time range">
+        <button data-days="1" aria-pressed="true">Day</button>
+        <button data-days="7" aria-pressed="false">7 days</button>
+        <button data-days="30" aria-pressed="false">30 days</button>
+      </div>
+    </div>
+    <div class="dates">
+      <button id="prev" aria-label="Previous period">‹</button>
+      <strong id="date"></strong>
+      <button id="next" aria-label="Next period">›</button>
+      <button id="today" hidden>Today</button>
+    </div>
+    <p id="error" role="alert" hidden></p>
+    <div id="metrics" role="group" aria-label="Activity type">
+      <button data-mode="foreground" aria-pressed="true">
+        <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8m-4-3v3"/></svg>
+        <span>Foreground</span><strong></strong>
+      </button>
+      <button data-mode="video" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>
+        <span>Foreground video</span><strong></strong>
+      </button>
+      <button data-mode="backgroundVideo" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><rect x="6" y="7" width="16" height="14" rx="2"/><path d="M17 4H4a2 2 0 0 0-2 2v10m10-5 5 3-5 3z"/></svg>
+        <span>Background video</span><strong></strong>
+      </button>
+      <button data-mode="pip" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M12 11h7v6h-7z"/></svg>
+        <span>Picture-in-Picture</span><strong></strong>
+      </button>
+    </div>
+    <p>Video and Picture-in-Picture can overlap browsing time. Each total is shown separately.</p>
+    <section>
+      <div class="row">
+        <h2 id="title"></h2>
+        <div id="legend"></div>
+      </div>
+      <div id="chart"></div>
+      <p id="empty" hidden></p>
+      <p id="detail" aria-live="polite"></p>
+    </section>
+    <section>
+      <div class="row">
+        <h2>Websites</h2>
+        <input type="search" placeholder="Search sites" aria-label="Search sites">
+      </div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Website</th><th>Active</th><th>Idle</th><th>Locked</th><th>Total ↓</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p id="no-sites" hidden></p>
+    </section>
+    <footer>Saved on this device · Private tabs excluded · Times shown in local time</footer>
+  </main>
+</body>
+</html>

@@ -108,6 +108,12 @@ async function test(ff) {
   await click(screentime);
   await wait(async () => !(await browser.storage.session.get("screentime")).screentime);
 
+  await go(settings + "screentime/index.html");
+  await wait(() => document.querySelector("#empty")?.textContent.includes("Collection is off"));
+  await click('[data-days="7"]');
+  await wait(() => document.querySelector("#title").textContent === "Foreground by day");
+  await loadPanel();
+
   async function consent(accept) {
     // This is the browser's native consent UI, outside the extension page.
     await call("/moz/context", { context: "chrome" });

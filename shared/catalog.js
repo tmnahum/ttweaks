@@ -66,7 +66,9 @@ const ttweaks = {
       site: "All sites",
       title: "Collect screentime analytics",
       description: "Save time by hostname on this device. Track foreground video, background video and Picture-in-Picture separately. Idle after 60 seconds. Excludes private tabs.",
-      enabled: false
+      enabled: false,
+      page: "screentime/index.html",
+      pageLabel: "Open dashboard"
     },
     "website.qr": {
       site: "All sites",

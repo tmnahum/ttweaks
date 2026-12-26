@@ -12,7 +12,7 @@
   "permissions": ["storage", "scripting", "idle", "alarms"],
   "host_permissions": ["http://*/*", "https://*/*", "file:///*"],
   "background": {
-    "scripts": ["tweaks/videospeed/private.js", "tweaks/keymint/core.js", "tweaks/keymint/background.js", "shared/notes.js", "shared/screentime.js", "shared/background.js", "dislike-permission.js"]
+    "scripts": ["tweaks/videospeed/private.js", "tweaks/keymint/core.js", "tweaks/keymint/background.js", "shared/notes.js", "shared/screentime-db.js", "shared/screentime.js", "shared/background.js", "dislike-permission.js"]
   },
   "action": {
     "default_title": "ttweaks settings",
