@@ -18,7 +18,7 @@ let hasConsent = !browsingPermission;
 
 // After a declined lookup, the user can still turn everything else off
 // in one click, including when they reopen the toolbar panel.
-const allEnabled = () => ids.every(id => id === "screentime" || enabledIds.has(id) || (id === "youtube.dislikes" && !hasConsent));
+const allEnabled = () => ids.every(id => enabledIds.has(id) || (id === "youtube.dislikes" && !hasConsent));
 const updateToggleAll = () => { toggleAll.textContent = allEnabled() ? "Disable all" : "Enable all"; };
 
 async function syncConsent() {
@@ -270,8 +270,6 @@ toggleAll.addEventListener("click", async () => {
     const allowLookup = enable && await allowDislikes();
     const changes = {};
     for (const id of ids) {
-      // Browsing statistics require an explicit opt-in. Disable all still stops collection.
-      if (enable && id === "screentime") continue;
       if (ttweaks.catalog[id].perTab) changes[id + ".scope"] = enable ? "tab" : "off";
       else if (ttweaks.catalog[id].perSite) changes[id + ".scope"] = enable ? "site" : "off";
       else if (id === "youtube.dislikes") changes[id + ".enabled"] = allowLookup;

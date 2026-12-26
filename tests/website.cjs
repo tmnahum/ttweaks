@@ -67,7 +67,13 @@ async function test() {
     // Enable all selects the mode without opting in the current website.
     await enableAll.click();
     await disableAll.waitFor();
-    assert(!await popup.getByRole("switch", { name: "Collect screentime analytics" }).isChecked());
+    const screentime = popup.getByRole("switch", { name: "Collect screentime analytics" });
+    assert(await screentime.isChecked());
+    await screentime.click();
+    await enableAll.waitFor();
+    await enableAll.click();
+    await disableAll.waitFor();
+    assert(await screentime.isChecked());
     assert.equal(await section.getByRole("switch").count(), 2);
     assert(!await site("Dark mode").isChecked());
     assert(!await site("Hide tab counts").isChecked());

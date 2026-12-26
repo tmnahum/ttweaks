@@ -3,7 +3,7 @@
 A collection of small website tweaks for Chrome and Firefox. Click the toolbar
 icon or open the extension’s options page to manage tweaks by site. All tweaks
 start off. **Enable all** sets Dark mode and Hide tab counts to **Per website**
-and Volume to **Per tab**, and turns on the other tweaks except screentime collection. **Disable all** turns everything off.
+and Volume to **Per tab**, and turns on the other tweaks, including screentime collection. **Disable all** turns everything off.
 Both buttons preserve your website choices and Open in buttons. Changes
 are saved locally in the browser profile. Automatic redirects take effect
 on the next navigation. Other settings apply to open tabs immediately.
