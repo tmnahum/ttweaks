@@ -1,0 +1,131 @@
+(() => {
+  const { alarms, idle, runtime, storage, tabs, windows } = globalThis.browser ?? chrome;
+  const setting = "screentime.enabled";
+  const key = "screentime";
+  const hour = 3600000;
+  const idleSeconds = 60;
+
+  // Store sparse hourly counters outside storage.local so history doesn't
+  // consume the settings quota or broadcast every write to content scripts.
+  function database() {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open(key, 1);
+      request.onupgradeneeded = () => request.result.createObjectStore("totals");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  async function record(previous, now) {
+    if (!previous || (!previous.host && !previous.media?.length) || now <= previous.at) return;
+    // Missed alarms during suspend must not turn into hours of activity.
+    if (now - previous.at > 90000) return;
+    const db = await database();
+    try {
+      await new Promise((resolve, reject) => {
+        const transaction = db.transaction("totals", "readwrite");
+        transaction.oncomplete = resolve;
+        transaction.onabort = () => reject(transaction.error);
+        const totals = transaction.objectStore("totals");
+        for (let at = previous.at; at < now;) {
+          const start = Math.floor(at / hour) * hour;
+          const end = Math.min(start + hour, now);
+          const elapsed = end - at;
+          function add(host, mode) {
+            const id = [start, host, mode, previous.state];
+            const read = totals.get(id);
+            read.onsuccess = () => totals.put((read.result ?? 0) + elapsed, id);
+          }
+          if (previous.host) add(previous.host, "foreground");
+          // Count wall time once per site and mode, even with several players or frames.
+          const modes = new Map();
+          for (const { host, tabId, pip, video } of previous.media ?? []) {
+            if (!modes.has(host)) modes.set(host, new Set());
+            if (pip) modes.get(host).add("pip");
+            if (video) modes.get(host).add(tabId === previous.tabId ? "video" : "backgroundVideo");
+          }
+          for (const [host, names] of modes) {
+            for (const mode of names) add(host, mode);
+          }
+          at = end;
+        }
+      });
+    } finally {
+      db.close();
+    }
+  }
+
+  function hostname(tab) {
+    if (!tab?.incognito && /^https?:/.test(tab?.url)) return new URL(tab.url).hostname;
+    return null;
+  }
+
+  async function foreground() {
+    const win = await windows.getLastFocused().catch(() => null);
+    if (!win?.focused || win.incognito || win.state === "minimized") return null;
+    const [tab] = await tabs.query({ active: true, windowId: win.id });
+    return tab;
+  }
+
+  // Keep only the open interval in session storage. It survives worker
+  // restarts but never carries elapsed time across browser sessions.
+  let pending = Promise.resolve();
+  function update(event = {}) {
+    const at = Date.now();
+    pending = pending.then(async () => {
+      const enabled = (await storage.local.get(setting))[setting];
+      if (!enabled && !event.configure) return;
+      const previous = (await storage.session.get(key))[key];
+      if (!enabled) {
+        await alarms.clear(key);
+        await storage.session.remove(key);
+        await record(previous, at);
+        return;
+      }
+      if (event.configure || !previous) {
+        idle.setDetectionInterval(idleSeconds);
+        await alarms.create(key, { periodInMinutes: 1 });
+      }
+      const media = (previous?.media ?? []).filter(source =>
+        source.tabId !== event.removed &&
+        !(source.tabId === event.source?.tabId && source.frameId === event.source.frameId));
+      if (event.source?.pip || event.source?.video) media.push(event.source);
+      // A torn-down frame may disappear before its final message arrives.
+      const checked = await Promise.all(media.map(async source => {
+        if (!event.tick && event.loading !== source.tabId) return source;
+        const state = await tabs.sendMessage(source.tabId, { type: "screentime.check" },
+          { frameId: source.frameId }).catch(() => null);
+        return state?.pip || state?.video ? { ...source, pip: state.pip, video: state.video } : null;
+      }));
+      const [tab, state] = await Promise.all([foreground(), event.state ?? idle.queryState(idleSeconds)]);
+      const host = hostname(tab);
+      await storage.session.set({ [key]: {
+        at, host, tabId: host ? tab.id : null, state, media: checked.filter(Boolean)
+      } });
+      await record(previous, at);
+    }).catch(console.error);
+  }
+
+  runtime.onStartup.addListener(() => update({ configure: true }));
+  runtime.onInstalled.addListener(() => update({ configure: true }));
+  storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && changes[setting]) update({ configure: true });
+  });
+  alarms.onAlarm.addListener(alarm => {
+    if (alarm.name === key) update({ tick: true });
+  });
+  idle.onStateChanged.addListener(state => update({ state }));
+  windows.onFocusChanged.addListener(() => update());
+  tabs.onActivated.addListener(() => update());
+  tabs.onRemoved.addListener(removed => update({ removed }));
+  tabs.onUpdated.addListener((id, change) => {
+    if (change.url || change.status === "loading") update({ loading: change.status === "loading" ? id : null });
+  });
+  runtime.onMessage.addListener((message, sender) => {
+    if (message?.type !== "screentime.media") return;
+    const host = hostname(sender.tab);
+    if (host) update({ source: {
+      host, tabId: sender.tab.id, frameId: sender.frameId, pip: message.pip, video: message.video
+    } });
+  });
+})();

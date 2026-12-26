@@ -33,7 +33,7 @@ async function testNotes(page, popup) {
   await editor.fill("Line one\nLine two");
   await badge("N");
   assert.deepEqual(await popup.evaluate(() => chrome.action.getBadgeBackgroundColor({})),
-    [102, 102, 102, 255]);
+    [249, 115, 22, 255]);
   await page.evaluate(() => history.pushState(null, "", "?utm_source=test"));
   await popup.reload();
   await editor.waitFor();
@@ -52,6 +52,8 @@ async function testNotes(page, popup) {
   await badge("");
   await toggle.check();
   await editor.waitFor();
+  const note = await editor.boundingBox();
+  assert(note.y + note.height <= (await add.boundingBox()).y);
   await editor.fill("");
   await badge("");
   await toggle.uncheck();

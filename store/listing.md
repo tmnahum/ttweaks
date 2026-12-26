@@ -6,7 +6,9 @@ English · Functionality & UI · https://ttweaks.remoth.net/
 
 Choose how websites look and behave, one tweak at a time. Turn on dark mode for a bright site, hide unread counts in tab titles, or collapse YouTube recommendations until you want them.
 
-All seven tweaks start off. Open ttweaks from the toolbar to choose what you want. Reload tabs that were already open when you installed the extension.
+All tweaks start off. Open ttweaks from the toolbar to choose what you want. Reload tabs that were already open when you installed the extension.
+
+Optional screentime analytics save hourly foreground, idle, video playback and Picture-in-Picture time by hostname on this device. Private tabs are excluded.
 
 Page appearance
 • Use dark mode everywhere or only on selected sites.
@@ -32,6 +34,10 @@ ttweaks lets people customize how they read, navigate and play media on websites
 ### Storage
 
 Stores the user’s switches, site choices, Open in buttons, redirect rules, cached button icons and playback preferences locally in the browser so they persist across tabs and visits.
+
+### Idle and alarms
+
+When screentime collection is enabled, the idle permission distinguishes device inactivity from active use. A minute alarm saves elapsed time even when the active tab stays the same.
 
 ### Scripting
 

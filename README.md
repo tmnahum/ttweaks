@@ -3,7 +3,7 @@
 A collection of small website tweaks for Chrome and Firefox. Click the toolbar
 icon or open the extension’s options page to manage tweaks by site. All tweaks
 start off. **Enable all** sets Dark mode and Hide tab counts to **Per website**
-and Volume to **Per tab**, and turns on the other tweaks. **Disable all** turns everything off.
+and Volume to **Per tab**, and turns on the other tweaks except screentime collection. **Disable all** turns everything off.
 Both buttons preserve your website choices and Open in buttons. Changes
 are saved locally in the browser profile. Automatic redirects take effect
 on the next navigation. Other settings apply to open tabs immediately.
@@ -28,6 +28,34 @@ in Firefox 153 or later, open `about:addons`, choose ttweaks, then enable
 Chromium browsers have a separate file access switch as well.
 
 ## Included tweaks
+
+### Screentime
+
+Turn on **Collect screentime analytics** under **All sites** to start saving
+hourly totals on this device. Only the focused HTTP or HTTPS tab counts as
+foreground time. Private tabs are excluded. After 60 seconds without device
+input, time goes into a separate idle counter. A locked device also counts
+as away when the browser reports it. Watching without touching the keyboard
+or mouse can therefore register as idle.
+
+Playing videos outside Picture-in-Picture count separately in the focused
+tab and in background tabs. Paused and buffering videos do not count.
+Multiple players on the same site count once per mode. Video time can
+overlap foreground time and retains the device’s idle status, so you can
+distinguish idle playback from idle browsing.
+
+Picture-in-Picture time is attributed to the top-level site hosting the
+player, even while another tab or application has focus. It can overlap
+foreground or idle time. Detection depends on the browser exposing PiP
+events to the extension. The extension checkpoints once a minute and on
+state changes. Closing the browser may lose the last partial minute.
+Gaps over 90 seconds are skipped to avoid counting sleep.
+
+Turning collection off keeps existing totals. There is no dashboard yet.
+The extension’s local IndexedDB database `screentime` stores milliseconds
+in `totals`, keyed by UTC hour start (Unix milliseconds), hostname, mode
+(`foreground`, `video`, `backgroundVideo` or `pip`) and device state (`active`, `idle` or `locked`).
+It stores no page paths, titles or query strings for this feature.
 
 ### Volume
 
@@ -85,7 +113,7 @@ hostname across pages. When one already has a note, Add note opens the other.
 Page matching ignores common tracking parameters such as `utm_source` and
 `fbclid`, but keeps other query parameters and fragments.
 
-A gray N on the toolbar icon indicates a matching note. Both notes appear in
+An orange badge with an N on the toolbar icon indicates a matching note. Both notes appear in
 their respective sections, ready to edit. Changes save as you type. Clear
 the text to delete a note. Turning Notes off hides notes without deleting them.
 Notes and their matching URLs or hostnames are stored as plain text in the
@@ -414,7 +442,7 @@ translation and Maps conversions without a browser. Run `node tests/live.cjs`
 to replay delivery timing and jitter.
 With `playwright-core` available to Node.js and `CHROME_PATH` set to a
 Chromium binary that supports unpacked extensions, run `node tests/website.cjs`,
-`node tests/actions.cjs`, `node tests/youtube.cjs` and `node tests/videospeed.cjs`.
+`node tests/actions.cjs`, `node tests/screentime.cjs`, `node tests/youtube.cjs` and `node tests/videospeed.cjs`.
 The actions suite covers Reddit-style dialogs, mobile swipes, One Tap,
 favicon loading and privacy, button editing, URL previews, in-page navigation
 and redirect loops. The last test uses

@@ -59,7 +59,13 @@ const ttweaks = {
     "website.notes": {
       site: "All sites",
       title: "Notes",
-      description: "Save plain text for a page or website on this device. A gray N on the toolbar icon marks matching notes.",
+      description: "Save plain text for a page or website on this device. An orange badge with an N on the toolbar icon marks matching notes.",
+      enabled: false
+    },
+    screentime: {
+      site: "All sites",
+      title: "Collect screentime analytics",
+      description: "Save time by hostname on this device. Track foreground video, background video and Picture-in-Picture separately. Idle after 60 seconds. Excludes private tabs.",
       enabled: false
     },
     "website.qr": {

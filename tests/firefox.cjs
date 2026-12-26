@@ -99,9 +99,14 @@ async function test(ff) {
     await wait(() => document.querySelector("#toggle-all:enabled"));
   };
   await loadPanel();
-  assert.equal(await run(() => document.querySelectorAll("main article").length), 11);
+  assert.equal(await run(() => document.querySelectorAll("main article").length), 12);
   assert.equal(await run(() => document.querySelectorAll('[role="switch"]:checked').length), 0);
   assert.deepEqual(await run(async () => (await browser.permissions.getAll()).data_collection), []);
+  const screentime = '[data-tweak="screentime"] input';
+  await click(screentime);
+  await wait(async () => (await browser.storage.session.get("screentime")).screentime?.state);
+  await click(screentime);
+  await wait(async () => !(await browser.storage.session.get("screentime")).screentime);
 
   async function consent(accept) {
     // This is the browser's native consent UI, outside the extension page.
@@ -444,6 +449,7 @@ async function test(ff) {
   await wait(() => document.querySelector("#status").textContent === "Saved");
   console.log("Firefox file and private permissions, settings, shortcut editing and profile round trip passed");
 
+  await run(() => browser.storage.local.set({ "screentime.enabled": true }));
   await focus(tab);
   const video = "https://player.test/video";
   const visit = async url => {
@@ -463,6 +469,16 @@ async function test(ff) {
     if (speed) await rate(speed);
   };
   await visit(video);
+  await run(() => document.querySelector("video").play());
+  await focus(panel);
+  await wait(async () => (await browser.storage.session.get("screentime")).screentime?.media
+    .some(source => source.host === "player.test" && source.video && !source.pip));
+  await focus(tab);
+  await run(() => {
+    const player = document.querySelector("video");
+    player.pause();
+    player.currentTime = 0;
+  });
   await shown(false);
   await press("d", 1.1);
   await shown(true);
@@ -528,12 +544,17 @@ async function test(ff) {
     await run(() => { document.querySelector("video").disablePictureInPicture = true; });
     await click(await control("pip"));
     await wait(() => document.pictureInPictureElement === document.querySelector("video"));
+    await focus(panel);
+    await wait(async () => (await browser.storage.session.get("screentime")).screentime?.media.find(source => source.pip)?.host === "player.test");
+    await focus(tab);
     // The floating window takes focus and hides hover controls in headless Firefox.
     await run(button => button.click(), await control("pip"));
     await wait(() => !document.pictureInPictureElement);
     console.log("Firefox Picture-in-Picture opened and closed");
   }
   await focus(panel);
+  await wait(async () => !(await browser.storage.session.get("screentime")).screentime?.media.some(source => source.pip));
+  await run(() => browser.storage.local.set({ "screentime.enabled": false }));
   await menu("restore");
   await wait(() => document.querySelector("#status").textContent === "Defaults restored");
   await focus(tab);

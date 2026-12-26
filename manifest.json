@@ -9,7 +9,7 @@
     "48": "settings/icons/t-48.png",
     "128": "settings/icons/t-128.png"
   },
-  "permissions": ["storage", "scripting"],
+  "permissions": ["storage", "scripting", "idle", "alarms"],
   "host_permissions": ["http://*/*", "https://*/*"],
   "background": {
     "service_worker": "shared/background.js"
@@ -27,7 +27,7 @@
       "matches": ["http://*/*", "https://*/*", "file:///*"],
       "all_frames": true,
       "match_about_blank": true,
-      "js": ["shared/catalog.js", "shared/runtime.js", "shared/styles.js", "tweaks/volume.js"],
+      "js": ["shared/catalog.js", "shared/runtime.js", "shared/styles.js", "tweaks/volume.js", "tweaks/screentime.js"],
       "run_at": "document_start"
     },
     {

@@ -59,7 +59,7 @@ async function test() {
     assert(await scope("Hide tab counts", "Off").isChecked());
     assert(await popup.evaluate(() => document.querySelector("#toggle-all").getBoundingClientRect().right ===
       document.querySelector("header").getBoundingClientRect().right));
-    assert.equal(await popup.locator("main article").first().getAttribute("data-tweak"), "website.dark");
+    assert.equal(await popup.locator("main article").first().getAttribute("data-tweak"), "videospeed");
     assert.equal(await popup.getByRole("switch", { checked: true }).count(), 0);
     await title(page, "(12) Inbox");
     await dark(page, false);
@@ -67,6 +67,7 @@ async function test() {
     // Enable all selects the mode without opting in the current website.
     await enableAll.click();
     await disableAll.waitFor();
+    assert(!await popup.getByRole("switch", { name: "Collect screentime analytics" }).isChecked());
     assert.equal(await section.getByRole("switch").count(), 2);
     assert(!await site("Dark mode").isChecked());
     assert(!await site("Hide tab counts").isChecked());
