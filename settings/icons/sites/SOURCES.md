@@ -9,6 +9,7 @@ The toolbar can display them without contacting the sites.
 | archive.ph | [archive.ph](https://archive.ph/favicon.ico) |
 | Old Reddit | [Classic Snoo from Reddit’s archived source](https://github.com/reddit-archive/reddit/blob/master/r2/r2/public/static/favicon.ico) |
 | shitter.privacy2026.st | [shitter.privacy2026.st](https://shitter.privacy2026.st/favicon-32x32.png) |
+| Genius | [Genius favicon via Google](https://www.google.com/s2/favicons?domain=genius.com&sz=128) |
 | Google Translate | [Google](https://www.gstatic.com/translate/favicon.ico) |
 | Kagi Translate | [Kagi](https://translate.kagi.com/icons/favicon-96x96.png) |
 | YouTube | [YouTube](https://www.youtube.com/s/desktop/10f48ce7/img/favicon_48x48.png) |

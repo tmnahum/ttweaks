@@ -643,8 +643,9 @@ async function testOpenIn(browser, page, popup) {
   await manager.locator("#cancel").click();
   assert(await iconOnly.isChecked());
   await manager.bringToFront();
-  for (const provider of ["Google Translate", "Kagi Translate"]) {
+  for (const provider of ["Google Translate", "Yandex Translate", "Kagi Translate"]) {
     await preset.selectOption("Translate");
+    assert.equal(await manager.locator("#service").inputValue(), "Kagi Translate");
     await manager.locator("#service").selectOption(provider);
     assert.equal(await name.inputValue(), provider);
     await save();
@@ -658,6 +659,8 @@ async function testOpenIn(browser, page, popup) {
   await visit("https://github.com/example/repo/blob/main/index.js#L20");
   await checkNewTab("github.dev", "https://github.dev/example/repo/blob/main/index.js#L20");
   await checkNewTab("Google Translate", "https://translate.google.com/translate?sl=auto&tl=en&u=" +
+    encodeURIComponent(page.url()));
+  await checkNewTab("Yandex Translate", "https://translate.yandex.com/translate?lang=en&url=" +
     encodeURIComponent(page.url()));
   await checkNewTab("Kagi Translate", "https://translate.kagi.com/" + page.url());
   await visit("https://notreddit.com/");

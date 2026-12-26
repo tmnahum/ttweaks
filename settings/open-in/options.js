@@ -27,7 +27,7 @@ const instance = $("#instance");
 const sources = $("#sources");
 const groups = new Map([
   ["Find discussions", openIn.presets.filter(rule => rule.engine)],
-  ["Translate", openIn.presets.filter(rule => ["Google Translate", "Kagi Translate"].includes(rule.name))],
+  ["Translate", openIn.presets.filter(rule => ["Google Translate", "Yandex Translate", "Kagi Translate"].includes(rule.name))],
   ["Maps", openIn.presets.filter(rule => ["toApple", "toGoogle"].includes(rule.convert))],
   ["Music streaming", openIn.presets.filter(rule => rule.convert === "music" && rule.name !== "Genius")]
 ]);

@@ -49,11 +49,13 @@ const openIn = (() => {
     ].map(([engine, path]) => ({
       engine, name: engine + " discussions", template: "https://" + path + "?q=%22%u%22", domains: []
     })),
+    { name: "Wappalyzer", template: "https://workspace.wappalyzer.com/lookup?website=%h", domains: [] },
     { name: "VirusTotal", template: "https://www.virustotal.com/gui/search/%u", domains: [] },
     { name: "Substack publication", convert: "publication", domains: ["substack.com"],
       example: "https://substack.com/home/post/p-230491530" },
-    { name: "Google Translate", template: "https://translate.google.com/translate?sl=auto&tl=en&u=%u", domains: [] },
     { name: "Kagi Translate", template: "https://translate.kagi.com/%s", domains: [] },
+    { name: "Google Translate", template: "https://translate.google.com/translate?sl=auto&tl=en&u=%u", domains: [] },
+    { name: "Yandex Translate", template: "https://translate.yandex.com/translate?lang=en&url=%u", domains: [] },
     {
       label: "YouTube Shorts → regular video", name: "YouTube player", domains: ["youtube.com"],
       pattern: "/shorts/{id}", template: "https://www.youtube.com/watch?v={id}", carry: true,

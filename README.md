@@ -134,9 +134,9 @@ by default and uses theme-colored outlines for presets and grayscale custom favi
 buttons** to add, edit, reorder, turn off or delete buttons. Clicking a
 button opens its destination in a new tab. Presets include Wayback Machine,
 archive.ph, Old Reddit, shitter.privacy2026.st for X and Twitter, and github.dev.
-Choose **Translate** and select Google Translate or Kagi Translate under
-**Open in**. Google Translate defaults to English. Change `tl=en` to choose
-another language.
+**Translate** defaults to Kagi Translate. You can switch to Google Translate
+or Yandex Translate under **Open in**. Both default to English. To change
+the target language, edit `tl=en` for Google or `lang=en` for Yandex.
 
 New buttons start with **Favicon only** checked. Uncheck it to show a
 text label. Icons share a row in the toolbar. Hover to see the name and
@@ -161,6 +161,8 @@ If the icon is unavailable, the button shows its initial.
   This and the music shortcuts are manual.
 - **Find discussions** searches for the full URL in double quotes. Choose
   Google, DuckDuckGo, Bing, Brave Search or Kagi under **Search engine**. Avoid searching for private links.
+- **Wappalyzer** looks up the technologies used by the current hostname.
+  The lookup excludes the page path, query and fragment.
 - **VirusTotal** searches for the full URL. Avoid submitting private links.
 - **YouTube Shorts → regular video** opens a Short in the regular player
   and keeps timestamps, playlists and the fragment.

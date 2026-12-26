@@ -18,6 +18,8 @@ for (const rule of openIn.presets.filter(rule => rule.engine)) {
 }
 assert.equal(target(preset("Google Translate"), source),
   "https://translate.google.com/translate?sl=auto&tl=en&u=" + encodeURIComponent(source));
+assert.equal(target(preset("Yandex Translate"), source),
+  "https://translate.yandex.com/translate?lang=en&url=" + encodeURIComponent(source));
 assert.equal(target(preset("Kagi Translate"), source), "https://translate.kagi.com/" + source);
 assert.equal(target(preset("Wayback Machine"), source), "https://web.archive.org/web/*/" + source);
 assert.equal(target(preset("Old Reddit"), "https://old.reddit.com/post"), null);
@@ -111,6 +113,8 @@ assert.equal(openIn.destination({ ...genius, domains: ["youtube.com"] },
   new URL("https://music.youtube.com/watch?v=abc"), track), null);
 assert.equal(target(preset("Redlib"), "https://www.reddit.com/r/test/?sort=new"), "https://redlib.catsarch.com/r/test/?sort=new");
 assert.equal(target(preset("Invidious"), "https://youtu.be/abc?t=1"), "https://inv.nadeko.net/watch?t=1&v=abc");
+assert.equal(target(preset("Wappalyzer"), source),
+  "https://workspace.wappalyzer.com/lookup?website=blog.example.com");
 assert.equal(target(preset("VirusTotal"), source), "https://www.virustotal.com/gui/search/" + encodeURIComponent(source));
 for (const path of ["home/post/p-123", "inbox/post/123"]) {
   assert.equal(target(preset("Substack publication"), "https://substack.com/" + path),

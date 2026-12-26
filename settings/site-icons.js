@@ -2,6 +2,7 @@
 // favicons. A custom icon is requested only when saving an icon-only button.
 const siteIcons = (() => {
   const files = new Map([
+    ["genius.com", "genius.com.png"],
     ["web.archive.org", "web.archive.org.ico"], ["archive.ph", "archive.ph.ico"],
     ["old.reddit.com", "old.reddit.com.ico"], ["shitter.privacy2026.st", "shitter.privacy2026.st.png"],
     ["translate.google.com", "translate.google.com.ico"], ["translate.kagi.com", "translate.kagi.com.png"],
@@ -11,14 +12,16 @@ const siteIcons = (() => {
 
   // Single-color paths share the toolbar's current theme and stroke style.
   const outlines = new Map([
+    ["yandex.svg", "M16 21V3h-4a5 5 0 0 0 0 10h4m-5 0-5 8"],
     ["kagi.svg", "M5 3v18M18 3 5 15m6-5 8 11"],
     ["brave.svg", "M3 6l3-3 3 1h6l3-1 3 3-2 11-7 5-7-5zM7 9l3 1-1 4 3 2 3-2-1-4 3-1"],
     ["bing.svg", "M6 3l4 2v12l8-5-5-2-1-4 7 4v6l-9 5-4-3z"],
     ["duckduckgo.svg", "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 18l1-5a4 4 0 1 1 5-4l4 1-5 3 1 5M12 9h.1"],
     ["redlib.svg", "M4 10h16v10H4z M9 10l3-7 6 2 M8 14h1m6 0h1m-7 3h6"],
     ["invidious.svg", "M3 5h18v14H3z M10 9l5 3-5 3z"],
-    ["genius.svg", "M19 6a9 9 0 1 0 2 6h-8m3 6 5 3v-9"],
+    ["genius.com.png", "M4 3h2.5v3A8 8 0 0 0 4 15Q-2 10 4 3ZM11.5 3H14q1.3 1.5 1.6 3.6h-1.2v2a2.8 2.8 0 0 1-5.6 0 3 3 0 0 0 2.7-3ZM19 3A11 11 0 0 1 3 18.5 12.5 12.5 0 0 0 19 3Z"],
     ["substack.svg", "M4 3h16M4 7h16M4 11h16v10l-8-5-8 5z"],
+    ["wappalyzer.svg", "M2 5l5 14 5-11 5 11 5-14"],
     ["virustotal.svg", "M4 4h16v16H4l8-8z"],
     ["spotify.svg", "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M6 9q6-2 12 1M7 12q5-2 10 1M8 15q4-1 8 1"],
     ["soundcloud.svg", "M2 13v3m3-6v7m3-9v9m3-10a6 6 0 0 1 9 5 3 3 0 0 1 0 6h-9z"],
@@ -42,23 +45,29 @@ const siteIcons = (() => {
     ["www.google.com.ico", "M19 6a9 9 0 1 0 2 6h-8"]
   ]);
 
-  function outline(path) {
+  function outline(path, solid) {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("viewBox", "0 0 24 24");
     svg.setAttribute("aria-hidden", "true");
     svg.classList.add("site-outline");
     const shape = document.createElementNS(svg.namespaceURI, "path");
     shape.setAttribute("d", path);
+    if (solid) {
+      shape.setAttribute("fill", "currentColor");
+      shape.setAttribute("stroke", "none");
+    }
     svg.append(shape);
     return svg;
   }
 
   const symbols = new Map([
+    ["translate.yandex.com", "yandex"],
     ["kagi.com", "kagi"],
     ["search.brave.com", "brave"],
     ["www.bing.com", "bing"],
     ["duckduckgo.com", "duckduckgo"],
-    ["genius.com", "genius"], ["www.virustotal.com", "virustotal"], ["open.spotify.com", "spotify"],
+    ["workspace.wappalyzer.com", "wappalyzer"],
+    ["www.virustotal.com", "virustotal"], ["open.spotify.com", "spotify"],
     ["soundcloud.com", "soundcloud"], ["music.apple.com", "apple-music"], ["music.youtube.com", "youtube-music"],
     ["deezer.com", "deezer"], ["tidal.com", "tidal"], ["music.amazon.com", "amazon-music"], ["bandcamp.com", "bandcamp"]
   ]);
@@ -90,9 +99,10 @@ const siteIcons = (() => {
     const fallback = () => { element.textContent = Array.from(rule.name.trim())[0]?.toUpperCase() || "?"; };
     const src = source(rule, cache);
     if (!src) return fallback();
-    const path = monochrome && outlines.get(src.split("/").pop());
+    const file = src.split("/").pop();
+    const path = monochrome && outlines.get(file);
     if (path) {
-      element.replaceChildren(outline(path));
+      element.replaceChildren(outline(path, file === "genius.com.png"));
       return;
     }
     const image = new Image(22, 22);
