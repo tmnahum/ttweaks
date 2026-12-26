@@ -44,10 +44,10 @@ const backups = (() => {
   async function exportCopy() {
     // Preserve counter provenance after sync, without exporting deleted URLs.
     const notes = await readNotes();
-    const { sources, totals, id, intervals } = await syncCounters([], true);
+    const { sources, totals, id, intervals, timeline } = await syncCounters([], true);
     if (!sources) return { format: "ttweaks-1", notes, totals };
     const versions = Object.fromEntries(Object.keys(notes).map(key => [key, [0, id]]));
-    return { format: "ttweaks-1", notes, totals, sync: { sources, versions, intervals } };
+    return { format: "ttweaks-1", notes, totals, sync: { sources, versions, intervals, timeline } };
   }
 
   function validRow(row) {
@@ -80,6 +80,23 @@ const backups = (() => {
   }
 
   const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+  function validObservation(row) {
+    if (!Array.isArray(row) || row.length !== 3) return false;
+    const [from, to, observation] = row;
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || from >= to || to > 3600000 ||
+        !Array.isArray(observation) || observation.length !== 5) return false;
+    const [session, offset, state, page, media] = observation;
+    const site = item => Array.isArray(item) && typeof item[0] === "string" && item[0] &&
+      !/[\s/?#@]/.test(item[0]) && Number.isSafeInteger(item[1]) && Number.isSafeInteger(item[2]);
+    return typeof session === "string" && uuid.test(session) && Number.isInteger(offset) &&
+      Math.abs(offset) <= 1440 && ["active", "idle", "locked"].includes(state) &&
+      (page === null || (site(page) && page.length === 3)) && Array.isArray(media) &&
+      media.every(m => site(m) && m.length === 7 && Number.isSafeInteger(m[3]) &&
+        typeof m[4] === "boolean" && typeof m[5] === "boolean" && Array.isArray(m[6]) &&
+        m[6].every(p => Array.isArray(p) && p.length === 3 && ["video", "audio", "pip"].includes(p[0]) &&
+          Number.isFinite(p[1]) && typeof p[2] === "boolean"));
+  }
+
   function validateSync(data) {
     const { versions, sources } = data.sync ?? {};
     if (!versions || !sources || Array.isArray(versions) || Array.isArray(sources) ||
@@ -107,6 +124,16 @@ const backups = (() => {
       sums.delete(name);
     }
     if (sums.size) throw new Error("Missing screen time totals.");
+    if (data.sync.timeline !== undefined) {
+      const valid = Array.isArray(data.sync.timeline) && data.sync.timeline.every(row => {
+        if (!Array.isArray(row) || row.length !== 2) return false;
+        const [key, rows] = row;
+        return Array.isArray(key) && key.length === 2 && Number.isSafeInteger(key[0]) &&
+          key[0] >= 0 && key[0] % 3600000 === 0 && typeof key[1] === "string" && uuid.test(key[1]) &&
+          Array.isArray(rows) && rows.length && rows.every(validObservation);
+      });
+      if (!valid) throw new Error("Invalid screen time timeline.");
+    }
     if (data.sync.intervals !== undefined) {
       if (!Array.isArray(data.sync.intervals)) throw new Error("Invalid screen time intervals.");
       const limits = new Map();
@@ -181,17 +208,19 @@ const backups = (() => {
     const db = await openScreentime();
     try {
       return await new Promise((resolve, reject) => {
-        const tx = db.transaction(["totals", "sync", "intervals"], "readwrite");
+        const tx = db.transaction(["totals", "sync", "intervals", "timeline"], "readwrite");
         const store = tx.objectStore("totals"), sync = tx.objectStore("sync");
         const keys = store.getAllKeys(), values = store.getAll(), previous = sync.get("counters");
         const ranges = tx.objectStore("intervals");
         const rangeKeys = ranges.getAllKeys(), rangeValues = ranges.getAll();
+        const history = tx.objectStore("timeline");
+        const historyKeys = history.getAllKeys(), historyValues = history.getAll();
         const profile = sync.get("id");
         tx.onabort = () => reject(tx.error);
         profile.onsuccess = () => {
           try {
             const local = keys.result.map((key, i) => [key, values.result[i]]);
-            if (exportOnly && !previous.result && !rangeKeys.result.length) {
+            if (exportOnly && !previous.result && !rangeKeys.result.length && !historyKeys.result.length) {
               tx.oncomplete = () => resolve({ totals: local });
               return;
             }
@@ -200,24 +229,28 @@ const backups = (() => {
             const { sources, totals, updates } = combineCounters(local, previous.result, peers, id);
             // Only the originating profile appends ranges. A newer copy has
             // more boundaries or extends the last endpoint at equal length.
-            const rows = new Map(rangeKeys.result.map((key, i) =>
-              [JSON.stringify(key), [key, rangeValues.result[i]]]));
-            for (const peer of peers) {
-              for (const [key, times] of peer.sync.intervals ?? []) {
-                const name = JSON.stringify(key);
-                const old = rows.get(name)?.[1];
-                if (old && (old.length > times.length ||
-                    (old.length === times.length && old.at(-1) >= times.at(-1)))) continue;
-                rows.set(name, [key, times]);
-                ranges.put(times, key);
+            function merge(store, keys, values, endpoint) {
+              const rows = new Map(keys.result.map((key, i) =>
+                [JSON.stringify(key), [key, values.result[i]]]));
+              for (const peer of peers) {
+                for (const [key, times] of peer.sync[store.name] ?? []) {
+                  const name = JSON.stringify(key);
+                  const old = rows.get(name)?.[1];
+                  if (old && (old.length > times.length ||
+                      (old.length === times.length && endpoint(old) >= endpoint(times)))) continue;
+                  rows.set(name, [key, times]);
+                  store.put(times, key);
+                }
               }
+              return rows.size ? [...rows.values()] : undefined;
             }
-            const intervals = rows.size ? [...rows.values()] : undefined;
+            const intervals = merge(ranges, rangeKeys, rangeValues, times => times.at(-1));
+            const timeline = merge(history, historyKeys, historyValues, rows => rows.at(-1)[1]);
             for (const [key, value] of updates) store.put(value, key);
             if (!previous.result || updates.length || JSON.stringify(previous.result.sources) !== JSON.stringify(sources)) {
               sync.put({ id, sources }, "counters");
             }
-            tx.oncomplete = () => resolve({ id, sources, totals, intervals });
+            tx.oncomplete = () => resolve({ id, sources, totals, intervals, timeline });
           } catch (error) {
             reject(error);
             tx.abort();
@@ -240,7 +273,7 @@ const backups = (() => {
       if (!peer.sync) throw new Error("Missing sync data in " + name);
       peers.push(peer);
     }
-    const { id, sources, totals, intervals } = await syncCounters(peers);
+    const { id, sources, totals, intervals, timeline } = await syncCounters(peers);
     const local = await readNotes();
     const previous = await backupRecord("notes");
     const versions = { ...previous?.versions };
@@ -273,7 +306,7 @@ const backups = (() => {
     if (!previous || JSON.stringify(versions) !== JSON.stringify(previous.versions)) {
       await backupRecord("notes", { notes, versions });
     }
-    return { format: "ttweaks-1", notes, totals, sync: { versions, sources, intervals } };
+    return { format: "ttweaks-1", notes, totals, sync: { versions, sources, intervals, timeline } };
   }
 
   // Directory handles can be structured-cloned into IndexedDB, unlike storage.local.

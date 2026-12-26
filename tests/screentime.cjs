@@ -76,6 +76,10 @@ async function test() {
     const backup = await browser.newPage();
     await backup.goto("chrome-extension://" + id + "/settings/backups.html");
     const saved = await backup.evaluate(async () => backups.parse(JSON.stringify(await backups.exportCopy())));
+    const observations = saved.sync.timeline.flatMap(([, rows]) => rows.map(([, , observation]) => observation));
+    assert(observations.some(([, , , page, media]) => page?.[0] === "other.test" &&
+      media.some(([host, , , , pip, , players]) => host === "video.test" && pip &&
+        players.some(([kind, speed, muted]) => kind === "pip" && speed === 1 && muted))));
     assert(saved.sync.intervals.some(([[, host, mode]]) => host === "video.test" && mode === "pip"));
     assert(saved.sync.intervals.some(([[, host, mode]]) => host === "other.test" && mode === "foreground"));
     console.log("Screentime opt-in, foreground and background video, pause, PiP, idle counters and disabling passed");

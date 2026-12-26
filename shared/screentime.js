@@ -12,7 +12,7 @@
     const db = await openScreentime();
     try {
       await new Promise((resolve, reject) => {
-        const transaction = db.transaction(["totals", "sync", "intervals"], "readwrite");
+        const transaction = db.transaction(["totals", "sync", "intervals", "timeline"], "readwrite");
         transaction.oncomplete = resolve;
         transaction.onabort = () => reject(transaction.error);
         const totals = transaction.objectStore("totals");
@@ -29,6 +29,25 @@
             const start = Math.floor(at / hour) * hour;
             const end = Math.min(start + hour, now);
             const elapsed = end - at;
+            // Preserve simultaneous frames before reducing them to site totals.
+            // Contiguous identical observations share one interval.
+            if (previous.session) {
+              const timeline = transaction.objectStore("timeline");
+              const bucket = [start, source];
+              const read = timeline.get(bucket);
+              const from = at - start, to = end - start;
+              const page = previous.host ? [previous.host, previous.windowId, previous.tabId] : null;
+              const media = previous.media.map(m =>
+                [m.host, m.windowId, m.tabId, m.frameId, m.pip, m.video, m.players]);
+              const observation = [previous.session, previous.offset, previous.state, page, media];
+              read.onsuccess = () => {
+                const rows = read.result ?? [];
+                const last = rows.at(-1);
+                if (last?.[1] === from && JSON.stringify(last[2]) === JSON.stringify(observation)) last[1] = to;
+                else rows.push([from, to, observation]);
+                timeline.put(rows, bucket);
+              };
+            }
             function add(host, mode) {
               const id = [start, host, mode, previous.state];
               // Each profile owns an append-only sequence of hour-relative
@@ -99,17 +118,19 @@
       const media = (previous?.media ?? []).filter(source =>
         source.tabId !== event.removed &&
         !(source.tabId === event.source?.tabId && source.frameId === event.source.frameId));
-      if (event.source?.pip || event.source?.video) media.push(event.source);
+      if (event.source?.pip || event.source?.video || event.source?.players.length) media.push(event.source);
       // A torn-down frame may disappear before its final message arrives.
       const checked = await Promise.all(media.map(async source => {
         if (!event.tick && event.loading !== source.tabId) return source;
         const state = await tabs.sendMessage(source.tabId, { type: "screentime.check" },
           { frameId: source.frameId }).catch(() => null);
-        return state?.pip || state?.video ? { ...source, pip: state.pip, video: state.video } : null;
+        return state?.pip || state?.video || state?.players?.length ? { ...source, pip: state.pip, video: state.video, players: state.players ?? [] } : null;
       }));
       const [tab, state] = await Promise.all([foreground(), event.state ?? idle.queryState(idleSeconds)]);
       const host = hostname(tab);
       await storage.session.set({ [key]: {
+        session: previous?.session ?? crypto.randomUUID(), offset: new Date(at).getTimezoneOffset(),
+        windowId: host ? tab.windowId : null,
         at, host, tabId: host ? tab.id : null, state, media: checked.filter(Boolean)
       } });
       await record(previous, at);
@@ -135,7 +156,7 @@
     if (message?.type !== "screentime.media") return;
     const host = hostname(sender.tab);
     if (host) update({ source: {
-      host, tabId: sender.tab.id, frameId: sender.frameId, pip: message.pip, video: message.video
+      host, windowId: sender.tab.windowId, players: message.players ?? [], tabId: sender.tab.id, frameId: sender.frameId, pip: message.pip, video: message.video
     } });
   });
 })();

@@ -158,7 +158,9 @@ const id = require("node:crypto").createHash("sha256").update(path).digest("hex"
           [[hour, host, mode, state], (end - start) * 60000]);
         const intervals = totals.map(([key], i) =>
           [[...key, id], rows[i].slice(3).map(t => t * 60000)]);
-        const sync = { sources: { [id]: totals }, versions: {}, intervals };
+        const observation = [crypto.randomUUID(), 0, rows[0][2], [rows[0][0], 1, 2], []];
+        const timeline = [[[hour, id], [[...intervals[0][1], observation]]]];
+        const sync = { sources: { [id]: totals }, versions: {}, intervals, timeline };
         const data = { format: "ttweaks-1", totals, notes: {}, sync };
         await backups.restore(backups.parse(JSON.stringify(data)));
         return data;
@@ -177,6 +179,9 @@ const id = require("node:crypto").createHash("sha256").update(path).digest("hex"
       for (const target of [page, peer]) {
         const copy = await target.evaluate(async () => backups.parse(JSON.stringify(await backups.exportCopy())));
         assert.equal(copy.sync.intervals.length, 4);
+        assert.equal(copy.sync.timeline.length, 2);
+        assert.deepEqual(copy.sync.timeline.map(([, rows]) => rows[0][2][3][0]).sort(),
+          ["active.test", "idle.test"]);
         const dashboard = await target.context().newPage();
         await dashboard.goto(new URL("screentime/index.html", target.url()).href);
         await dashboard.locator('[data-mode="combined"] strong').filter({ hasText: "55m" }).waitFor();

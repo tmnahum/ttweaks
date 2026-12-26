@@ -8,7 +8,7 @@ Choose how websites look and behave, one tweak at a time. Turn on dark mode for 
 
 All tweaks start off. Open ttweaks from the toolbar to choose what you want. Reload tabs that were already open when you installed the extension.
 
-Optional screentime analytics save start and end times by hostname for browsing, video playback and Picture-in-Picture. See how much playback overlaps browsing across synced profiles. Private tabs are excluded.
+Optional screentime analytics save activity intervals by hostname, session, window, tab and frame, including audio and video playback speed, mute state and Picture-in-Picture. See how much playback overlaps browsing across synced profiles. Private tabs are excluded.
 
 Page appearance
 • Use dark mode everywhere or only on selected sites.

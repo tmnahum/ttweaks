@@ -77,6 +77,21 @@ in `totals`, keyed by UTC hour start (Unix milliseconds), hostname, mode
 (`foreground`, `video`, `backgroundVideo` or `pip`) and device state (`active`, `idle` or `locked`).
 The `intervals` store adds a random profile ID to each key and records
 start and end times in milliseconds relative to that hour.
+The `timeline` store preserves simultaneous activity before aggregation.
+Each key is a UTC hour and profile ID. Values are sequences of
+`[startMs, endMs, observation]` relative to the hour. Adjacent identical
+observations are combined. The same entries appear in `sync.timeline`
+in exports and folder sync files.
+
+- Observations contain a random session ID, UTC offset in minutes
+  (JavaScript `getTimezoneOffset`), device state, focused page and media frames.
+- A page is `[hostname, windowId, tabId]` or null. Each media frame adds
+  frame ID, PiP and video flags, and a player list to those three fields.
+- Players record kind (audio, video or PiP), playback rate (zero for paused
+  PiP) and whether muted or at zero volume. Audio is timeline-only.
+  Browser and player support determine which events are visible.
+
+History is retained until cleared or uninstalled. Backups grow with usage.
 It stores no page paths, titles or query strings for this feature.
 
 ### Volume
