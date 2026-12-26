@@ -20,7 +20,7 @@
 }
 body { min-width: 340px; max-width: 600px; margin: auto; padding: 12px; }
 header, label { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-header button { flex: none; }
+footer { margin-top: 12px; text-align: right; }
 header span { margin-left: auto; }
 button { background: var(--card); color: var(--accent); border: 1px solid currentColor; border-radius: 6px; padding: 4px 9px; font: inherit; font-weight: 600; cursor: pointer; }
 button:hover { background: var(--accent); color: var(--card); border-color: var(--accent); }
