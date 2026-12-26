@@ -102,6 +102,7 @@
       const live = this.contentType === "live";
       const disabled = !live && this.config.settings.liveOnlyButton;
       const title = live ? "Catch up live" : disabled ? "Catch up (livestreams only)" : "Seek to end";
+      if (this.pipButton) this.pipButton.style.display = this.config.settings.showPip ? "" : "none";
       const button = this.endButton;
       button.disabled = disabled;
       button.style.opacity = disabled ? "0.4" : "";
@@ -223,7 +224,6 @@
 
       const end = addButton("seekEnd", "Catch up live", () => this.seekEnd(true));
       this.endButton = end;
-      this.updateContentControls();
       end.style.marginRight = "0.8em";
       const arrows = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       arrows.setAttribute("viewBox", "0 0 18 12");
@@ -234,7 +234,7 @@
       arrows.append(path);
       end.append(arrows);
 
-      if (!video.requestPictureInPicture) return;
+      if (!video.requestPictureInPicture) return this.updateContentControls();
 
       const button = addButton("pip", "Toggle Picture-in-Picture", async () => {
         try {
@@ -253,6 +253,8 @@
       icon.style.cssText = `position:absolute; inset:0; margin:auto; width:1em; height:0.7em; border:0.1em solid currentColor;
         border-radius:0.15em; background:linear-gradient(currentColor,currentColor) right 0.1em bottom 0.1em / 50% 50% no-repeat`;
       button.append(icon);
+      this.pipButton = button;
+      this.updateContentControls();
     }
 
     initializeControls() {
@@ -538,6 +540,7 @@
       resolved.youtubeSpeedByType = videoContent.youtube && profile.youtubeSpeedByType &&
         profile.rememberSpeed && profile.speedScope === "site";
       resolved.liveOnlyButton = profile.liveOnlyButton;
+      resolved.showPip = profile.showPip;
       resolved.siteRevision = profile.siteRevision;
     }
     if (session && resolved && session.siteSpeed === resolved.initialSpeed) {

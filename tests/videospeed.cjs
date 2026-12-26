@@ -37,12 +37,16 @@ async function test(browser, folder) {
 
   const popup = await browser.newPage();
   await popup.goto(settingsURL + "index.html");
-  const switcher = popup.locator('[data-tweak="videospeed"] input');
+  const switcher = popup.getByRole("switch", { name: "Video Speed Controller" });
+  const showPip = popup.getByLabel("Show Picture-in-Picture button");
+  await showPip.waitFor({ state: "hidden" });
   assert(!await switcher.isChecked());
   await switcher.check();
   await popup.getByRole("switch", { name: "Video Speed Controller", checked: true }).waitFor();
   assert.equal(await popup.locator('[data-tweak="videospeed"] button').count(), 0);
   assert(await switcher.isChecked());
+  await showPip.waitFor();
+  assert(await showPip.isChecked());
   const opened = browser.waitForEvent("page");
   await popup.getByText("Controller settings").click();
   const options = await opened;
@@ -641,6 +645,11 @@ async function test(browser, folder) {
   await controller.locator('button[data-action="faster"]').click();
   await expectSpeed(1.9);
   const pip = controller.getByRole("button", { name: "Toggle Picture-in-Picture" });
+  await showPip.uncheck();
+  await controller.locator('[data-action="pip"]').waitFor({ state: "hidden" });
+  await controller.locator('[data-action="seekEnd"]').waitFor();
+  await showPip.check();
+  await pip.waitFor();
   const pipBox = await pip.boundingBox();
   const number = await indicator.boundingBox();
   let previous = pipBox;

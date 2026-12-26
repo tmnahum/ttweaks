@@ -310,7 +310,8 @@ is hidden too, even when **Hide tab counts** is off.
 HTML5 video and audio players. When enabled, the controller starts hidden.
 Press **W** to show or hide it. Hover for seek and speed buttons or double-click
 to reset. On supported browsers, click the first button to toggle
-Picture-in-Picture. Entering it clears the video’s opt-out flag. Browser and
+Picture-in-Picture. Uncheck **Show Picture-in-Picture button** under Video Speed
+Controller to hide that button on open and future videos. Entering PiP clears the video’s opt-out flag. Browser and
 page permissions still apply. If your Firefox version lacks the web API for
 this button, use Firefox’s built-in Picture-in-Picture control on the video.
 Turning the tweak off removes the controls and shortcuts from open tabs.

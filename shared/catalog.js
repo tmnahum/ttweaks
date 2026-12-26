@@ -13,7 +13,10 @@ const ttweaks = {
       description: "Control video and audio playback with shortcuts and an on-screen speed indicator.",
       enabled: false,
       page: "videospeed/index.html",
-      pageLabel: "Controller settings"
+      pageLabel: "Controller settings",
+      settings: {
+        showPip: { label: "Show Picture-in-Picture button", default: true, hideWhenDisabled: true }
+      }
     },
     "website.dark": {
       site: "All sites",

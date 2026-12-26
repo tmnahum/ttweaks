@@ -43,7 +43,7 @@ input[role=switch]:checked::before { transform: translateX(16px); }
 a:not([hidden]) { display: inline-block; margin-top: 6px; color: var(--accent); font-size: 13px; font-weight: 600; text-underline-offset: 3px; }
 a[target=_blank]::after { content: " ↗"; }
 details > p { margin: 0 0 6px; overflow-wrap: anywhere; }
-#website label[hidden] { display: none; }
+label[hidden] { display: none; }
 #website label, #page label { font-size: 14px; font-weight: 600; margin: 0; }
 #website label:not([hidden]) ~ label { margin-top: 10px; }
 #page article { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }

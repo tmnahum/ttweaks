@@ -434,6 +434,7 @@ async function addTweak(id, tweak, site) {
     updateToggleAll();
     for (const [name, control] of Object.entries(controls)) {
       control.disabled = name !== "enabled" && !values.enabled;
+      if (tweak.settings?.[name]?.hideWhenDisabled) control.parentElement.hidden = !values.enabled;
       if (control.type === "checkbox") control.checked = values[name];
       else control.value = values[name];
     }
