@@ -148,6 +148,45 @@ const id = require("node:crypto").createHash("sha256").update(path).digest("hex"
         await backups.run("manual", folder);
       });
       assert.deepEqual(await page.evaluate(() => backups.snapshot()), combined);
+
+      // Two 30-minute sessions overlap by 10 minutes. PiP and background
+      // playback overlap one another and extend beyond the focused page.
+      const hour = new Date().setHours(12, 0, 0, 0);
+      const seed = (target, rows) => target.evaluate(async ({ hour, rows }) => {
+        const id = crypto.randomUUID();
+        const totals = rows.map(([host, mode, state, start, end]) =>
+          [[hour, host, mode, state], (end - start) * 60000]);
+        const intervals = totals.map(([key], i) =>
+          [[...key, id], rows[i].slice(3).map(t => t * 60000)]);
+        const sync = { sources: { [id]: totals }, versions: {}, intervals };
+        const data = { format: "ttweaks-1", totals, notes: {}, sync };
+        await backups.restore(backups.parse(JSON.stringify(data)));
+        return data;
+      }, { hour, rows });
+      const first = await seed(page, [["idle.test", "foreground", "idle", 0, 30]]);
+      first.sync.intervals[0][1][1] += 1;
+      await assert.rejects(page.evaluate(data => backups.parse(JSON.stringify(data)), first), /exceed/);
+      await seed(peer, [
+        ["active.test", "foreground", "active", 20, 50],
+        ["pip.test", "pip", "active", 30, 55],
+        ["video.test", "backgroundVideo", "active", 40, 50]
+      ]);
+      await exchange(page, peer);
+      await exchange(peer, page);
+      await exchange(page, peer);
+      for (const target of [page, peer]) {
+        const copy = await target.evaluate(async () => backups.parse(JSON.stringify(await backups.exportCopy())));
+        assert.equal(copy.sync.intervals.length, 4);
+        const dashboard = await target.context().newPage();
+        await dashboard.goto(new URL("screentime/index.html", target.url()).href);
+        await dashboard.locator('[data-mode="combined"] strong').filter({ hasText: "55m" }).waitFor();
+        assert.deepEqual(await dashboard.locator("#metrics strong").allTextContents(),
+          ["55m", "50m", "20m", "0m", "10m", "25m"]);
+        assert.deepEqual(await dashboard.locator("#legend b").allTextContents(), ["35m", "20m", "0m"]);
+        await dashboard.locator('[data-mode="alongside"]').click();
+        assert.equal(await dashboard.locator("tbody td").first().textContent(), "pip.test");
+        await dashboard.close();
+      }
     } finally {
       await other.close();
     }

@@ -11,11 +11,11 @@ async function testNotes(page, popup) {
   const add = popup.locator("#add-note");
   const editor = popup.locator("#page-note");
   const site = popup.locator("#website-note");
-  const badge = visible => popup.waitForFunction(async expected => {
+  const badge = visible => popup.waitForFunction(async ([expected, text]) => {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     return await chrome.action.getTitle({ tabId: tab.id }) === expected &&
-      await chrome.action.getBadgeText({ tabId: tab.id }) === "";
-  }, visible ? "ttweaks settings — Note saved" : "ttweaks settings");
+      await chrome.action.getBadgeText({ tabId: tab.id }) === text;
+  }, visible ? ["ttweaks settings — Note saved", "N"] : ["ttweaks settings", ""]);
   await toggle.check();
   const qr = popup.getByRole("switch", { name: "QR code generator" });
   await qr.check();
@@ -25,21 +25,26 @@ async function testNotes(page, popup) {
   assert.equal(button.width, shortcuts.width);
   assert(button.y + button.height <= shortcuts.y);
   await qr.uncheck();
+  await popup.locator('[name="volume"][value="tab"]').check();
   await add.click();
+  await popup.locator("#page #volume").waitFor();
+  const volume = await popup.locator("#volume").boundingBox();
+  const textbox = await editor.boundingBox();
+  const scope = await popup.locator("#note-scope").boundingBox();
+  assert(volume.y + volume.height <= textbox.y);
+  assert(textbox.y + textbox.height <= scope.y);
   await editor.fill("Site-wide");
   await popup.selectOption("#note-scope", "website");
   await site.waitFor();
   await site.blur();
+  await popup.locator('[name="volume"][value="off"]').check();
   await add.click();
   await editor.fill("Line one\nLine two");
   await badge(true);
   await popup.evaluate(async () => {
-    const icon = new Image();
-    icon.src = "icons/t-note-16.png";
-    await icon.decode();
-    const ctx = new OffscreenCanvas(16, 16).getContext("2d");
-    ctx.drawImage(icon, 0, 0);
-    if (ctx.getImageData(11, 7, 1, 1).data.join() !== "255,153,0,255")
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const color = await chrome.action.getBadgeBackgroundColor({ tabId: tab.id });
+    if (color.join() !== "255,153,0,255")
       throw new Error("Note badge must be orange");
   });
   await page.evaluate(() => history.pushState(null, "", "?utm_source=test"));

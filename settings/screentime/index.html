@@ -33,9 +33,17 @@
     </div>
     <p id="error" role="alert" hidden></p>
     <div id="metrics" role="group" aria-label="Activity type">
-      <button data-mode="foreground" aria-pressed="true">
+      <button data-mode="combined" aria-pressed="true">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
+        <span>Screen time</span><strong></strong>
+      </button>
+      <button data-mode="foreground" aria-pressed="false">
         <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8m-4-3v3"/></svg>
         <span>Foreground</span><strong></strong>
+      </button>
+      <button data-mode="alongside" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M10 4v16M14 9l5 3-5 3z"/></svg>
+        <span>Video while browsing</span><strong></strong>
       </button>
       <button data-mode="video" aria-pressed="false">
         <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>
@@ -50,7 +58,8 @@
         <span>Picture-in-Picture</span><strong></strong>
       </button>
     </div>
-    <p>Video and Picture-in-Picture can overlap browsing time. Each total is shown separately.</p>
+    <p id="explanation"></p>
+    <p id="legacy" hidden>Older activity has only hourly totals. It appears in the four individual views and is excluded from Screen time and Video while browsing.</p>
     <section>
       <div class="row">
         <h2 id="title"></h2>
@@ -73,7 +82,7 @@
       </div>
       <p id="no-sites" hidden></p>
     </section>
-    <footer>Saved on this device · Private tabs excluded · Times shown in local time</footer>
+    <footer>Includes synced activity · Private tabs excluded · Times shown in local time</footer>
   </main>
 </body>
 </html>

@@ -44,10 +44,10 @@ const backups = (() => {
   async function exportCopy() {
     // Preserve counter provenance after sync, without exporting deleted URLs.
     const notes = await readNotes();
-    const { sources, totals, id } = await syncCounters([], true);
+    const { sources, totals, id, intervals } = await syncCounters([], true);
     if (!sources) return { format: "ttweaks-1", notes, totals };
     const versions = Object.fromEntries(Object.keys(notes).map(key => [key, [0, id]]));
-    return { format: "ttweaks-1", notes, totals, sync: { sources, versions } };
+    return { format: "ttweaks-1", notes, totals, sync: { sources, versions, intervals } };
   }
 
   function validRow(row) {
@@ -107,13 +107,35 @@ const backups = (() => {
       sums.delete(name);
     }
     if (sums.size) throw new Error("Missing screen time totals.");
+    if (data.sync.intervals !== undefined) {
+      if (!Array.isArray(data.sync.intervals)) throw new Error("Invalid screen time intervals.");
+      const limits = new Map();
+      for (const [source, rows] of Object.entries(sources)) {
+        for (const [key, value] of rows) limits.set(JSON.stringify([...key, source]), value);
+      }
+      for (const row of data.sync.intervals) {
+        const [key, times] = Array.isArray(row) ? row : [];
+        const name = JSON.stringify(key);
+        const limit = limits.get(name);
+        if (!limit || !Array.isArray(times) || !times.length || times.length % 2 ||
+            times.some(t => !Number.isSafeInteger(t) || t < 0 || t > 3600000)) {
+          throw new Error("Invalid screen time intervals.");
+        }
+        let duration = 0;
+        for (let i = 0; i < times.length; i += 2) {
+          if (times[i] >= times[i + 1]) throw new Error("Invalid screen time interval.");
+          duration += times[i + 1] - times[i];
+        }
+        if (duration > limit) throw new Error("Intervals exceed screen time total.");
+        limits.delete(name);
+      }
+    }
     return data;
   }
 
   // Each profile contributes an increasing value per bucket. Replicas can
   // forward each other's contributions without counting them a second time.
-  function combineCounters(local, previous, peers) {
-    const id = previous?.id ?? crypto.randomUUID();
+  function combineCounters(local, previous, peers, id) {
     const buckets = new Map();
     function bucket(key) {
       const name = JSON.stringify(key);
@@ -159,23 +181,43 @@ const backups = (() => {
     const db = await openScreentime();
     try {
       return await new Promise((resolve, reject) => {
-        const tx = db.transaction(["totals", "sync"], "readwrite");
+        const tx = db.transaction(["totals", "sync", "intervals"], "readwrite");
         const store = tx.objectStore("totals"), sync = tx.objectStore("sync");
         const keys = store.getAllKeys(), values = store.getAll(), previous = sync.get("counters");
+        const ranges = tx.objectStore("intervals");
+        const rangeKeys = ranges.getAllKeys(), rangeValues = ranges.getAll();
+        const profile = sync.get("id");
         tx.onabort = () => reject(tx.error);
-        previous.onsuccess = () => {
+        profile.onsuccess = () => {
           try {
             const local = keys.result.map((key, i) => [key, values.result[i]]);
-            if (exportOnly && !previous.result) {
+            if (exportOnly && !previous.result && !rangeKeys.result.length) {
               tx.oncomplete = () => resolve({ totals: local });
               return;
             }
-            const { id, sources, totals, updates } = combineCounters(local, previous.result, peers);
+            const id = profile.result ?? previous.result?.id ?? crypto.randomUUID();
+            if (!profile.result) sync.put(id, "id");
+            const { sources, totals, updates } = combineCounters(local, previous.result, peers, id);
+            // Only the originating profile appends ranges. A newer copy has
+            // more boundaries or extends the last endpoint at equal length.
+            const rows = new Map(rangeKeys.result.map((key, i) =>
+              [JSON.stringify(key), [key, rangeValues.result[i]]]));
+            for (const peer of peers) {
+              for (const [key, times] of peer.sync.intervals ?? []) {
+                const name = JSON.stringify(key);
+                const old = rows.get(name)?.[1];
+                if (old && (old.length > times.length ||
+                    (old.length === times.length && old.at(-1) >= times.at(-1)))) continue;
+                rows.set(name, [key, times]);
+                ranges.put(times, key);
+              }
+            }
+            const intervals = rows.size ? [...rows.values()] : undefined;
             for (const [key, value] of updates) store.put(value, key);
             if (!previous.result || updates.length || JSON.stringify(previous.result.sources) !== JSON.stringify(sources)) {
               sync.put({ id, sources }, "counters");
             }
-            tx.oncomplete = () => resolve({ id, sources, totals });
+            tx.oncomplete = () => resolve({ id, sources, totals, intervals });
           } catch (error) {
             reject(error);
             tx.abort();
@@ -198,7 +240,7 @@ const backups = (() => {
       if (!peer.sync) throw new Error("Missing sync data in " + name);
       peers.push(peer);
     }
-    const { id, sources, totals } = await syncCounters(peers);
+    const { id, sources, totals, intervals } = await syncCounters(peers);
     const local = await readNotes();
     const previous = await backupRecord("notes");
     const versions = { ...previous?.versions };
@@ -231,7 +273,7 @@ const backups = (() => {
     if (!previous || JSON.stringify(versions) !== JSON.stringify(previous.versions)) {
       await backupRecord("notes", { notes, versions });
     }
-    return { format: "ttweaks-1", notes, totals, sync: { versions, sources } };
+    return { format: "ttweaks-1", notes, totals, sync: { versions, sources, intervals } };
   }
 
   // Directory handles can be structured-cloned into IndexedDB, unlike storage.local.
@@ -274,7 +316,7 @@ const backups = (() => {
         if (await state.folder.queryPermission({ mode: "readwrite" }) !== "granted") {
           throw new Error("Allow folder access to resume backups.");
         }
-        const text = JSON.stringify(state.sync ? await synchronize(state) : await snapshot());
+        const text = JSON.stringify(state.sync ? await synchronize(state) : await exportCopy());
         const file = await state.folder.getFileHandle(state.name, { create: true });
         if (action !== "manual" && state.saved && await (await file.getFile()).text() === text) {
           if (!state.error) return;

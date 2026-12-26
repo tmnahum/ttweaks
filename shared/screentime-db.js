@@ -2,10 +2,11 @@
 // consume the settings quota or broadcast every write to content scripts.
 function openScreentime() {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open("screentime", 2);
+    const request = indexedDB.open("screentime", 3);
     request.onupgradeneeded = event => {
       if (event.oldVersion < 1) request.result.createObjectStore("totals");
-      request.result.createObjectStore("sync");
+      if (event.oldVersion < 2) request.result.createObjectStore("sync");
+      request.result.createObjectStore("intervals");
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);

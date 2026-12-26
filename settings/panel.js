@@ -530,7 +530,7 @@ async function volumeControl(card, tabId) {
       scope = values.scope;
       row.remove();
       if (scope === "global") card.append(row);
-      if (scope === "tab" && tabId != null) noteScope.before(row);
+      if (scope === "tab" && tabId != null) pageSection.querySelector("article").prepend(row);
     }
     const level = scope === "global" ? values.level : tabLevel;
     slider.value = level > 100 ? 100 + (level - 100) / 4 : level;

@@ -52,9 +52,11 @@ async function test() {
       };
     }));
     await page.reload();
-    const totals = page.locator("#metrics strong");
+    const totals = page.locator("#metrics [data-mode=foreground] strong");
     await totals.first().filter({ hasText: "1h 5m" }).waitFor();
-    assert.deepEqual(await totals.allTextContents(), ["1h 5m", "12m", "22m", "8m"]);
+    assert.deepEqual(await page.locator("#metrics strong").allTextContents(),
+      ["0m", "1h 5m", "0m", "12m", "22m", "8m"]);
+    assert(await page.locator("#legacy").isVisible());
     assert.deepEqual(await page.locator("tbody tr:first-child td").allTextContents(),
       ["news.test", "35m", "10m", "0m", "45m"]);
     await page.getByRole("searchbox").fill("video");

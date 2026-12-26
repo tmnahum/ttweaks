@@ -5,7 +5,7 @@ const toggle = $("input[role=switch]");
 const states = ["active", "idle", "locked"];
 const colors = ["var(--accent)", "var(--idle)", "var(--locked)"];
 const hour = 3600000;
-let days = 1, offset = 0, mode = "foreground", request = 0;
+let days = 1, offset = 0, mode = "combined", request = 0;
 let data, sites = [];
 
 function node(parent, tag, text) {
@@ -38,7 +38,7 @@ function range() {
   // Use calendar boundaries for days and elapsed hours for DST transitions.
   const bins = [];
   if (days === 1) {
-    for (let time = Math.ceil(start / hour) * hour; time < end; time += hour) {
+    for (let time = start; time < end; time += hour) {
       bins.push({ time, label: new Date(time).toLocaleTimeString("en-US", {
         hour: "numeric", minute: new Date(time).getMinutes() ? "2-digit" : undefined
       }) });
@@ -52,38 +52,95 @@ function range() {
   return { start, end, label, bins };
 }
 
-async function read({ start, end, bins }) {
+// Split at every start and end so each elapsed span has one winner per
+// metric. Prefer active devices, then focused pages, then newer starts.
+// IndexedDB key order breaks exact ties consistently across replicas.
+function summarize(keys, values, rangeKeys, ranges, { start, end, bins }) {
+  const result = new Map();
+  for (const button of metrics) {
+    result.set(button.dataset.mode, {
+      total: [0, 0, 0], series: bins.map(() => [0, 0, 0]), hosts: new Map()
+    });
+  }
+  function add(index, type, host, slot, ms) {
+    const group = result.get(type);
+    if (!group || slot < 0) return;
+    if (!group.hosts.has(host)) group.hosts.set(host, [0, 0, 0]);
+    group.total[slot] += ms;
+    group.series[index][slot] += ms;
+    group.hosts.get(host)[slot] += ms;
+  }
+
+  const priority = ["foreground", "video", "pip", "backgroundVideo"];
+  const events = [];
+  const covered = new Map();
+  rangeKeys.forEach(([time, host, type, state], i) => {
+    const name = JSON.stringify([time, host, type, state]);
+    const times = ranges[i];
+    for (let j = 0; j < times.length; j += 2) {
+      const from = time + times[j], to = time + times[j + 1];
+      covered.set(name, (covered.get(name) ?? 0) + to - from);
+      if (to <= start || from >= end) continue;
+      const item = { host, type, slot: states.indexOf(state), rank: priority.indexOf(type), from };
+      events.push([Math.max(start, from), item, true], [Math.min(end, to), item, false]);
+    }
+  });
+  // Old counters have no boundaries. Keep just their unplaced remainder
+  // in the individual views, never guess overlap for the combined views.
+  let legacy = false;
+  let index = 0;
+  keys.forEach((key, i) => {
+    const [time, host, type, state] = key;
+    const ms = values[i] - (covered.get(JSON.stringify(key)) ?? 0);
+    if (time < start || ms <= 0) return;
+    legacy = true;
+    while (bins[index + 1]?.time <= time) index++;
+    add(index, type, host, states.indexOf(state), ms);
+  });
+
+  for (const bin of bins) events.push([bin.time]);
+  events.sort((a, b) => a[0] - b[0]);
+  const open = new Set();
+  let last = start;
+  index = 0;
+  for (const [time, item, entering] of events) {
+    if (time > last && open.size) {
+      while (bins[index + 1]?.time <= last) index++;
+      const ms = time - last;
+      const ordered = [...open].sort((a, b) => a.slot - b.slot || a.rank - b.rank || b.from - a.from);
+      const winner = ordered[0];
+      add(index, "combined", winner.host, winner.slot, ms);
+      const seen = new Set();
+      for (const { type, host, slot } of ordered) {
+        if (!seen.has(type)) add(index, type, host, slot, ms);
+        seen.add(type);
+      }
+      const page = ordered.find(entry => entry.type === "foreground");
+      const media = ordered.find(entry => entry.type === "pip" || entry.type === "backgroundVideo");
+      if (page && media) add(index, "alongside", media.host, page.slot, ms);
+    }
+    if (item) {
+      if (entering) open.add(item);
+      else open.delete(item);
+    }
+    last = time;
+  }
+  return { groups: result, legacy };
+}
+
+async function read(period) {
   const db = await openScreentime();
   try {
-    return await new Promise((resolve, reject) => {
-      const transaction = db.transaction("totals");
-      const store = transaction.objectStore("totals");
-      const bounds = IDBKeyRange.bound([start], [end], false, true);
-      const keys = store.getAllKeys(bounds);
-      const values = store.getAll(bounds);
-      transaction.onabort = () => reject(transaction.error);
-      transaction.oncomplete = () => {
-        const result = new Map();
-        for (const button of metrics) {
-          result.set(button.dataset.mode, {
-            total: [0, 0, 0], series: bins.map(() => [0, 0, 0]), hosts: new Map()
-          });
-        }
-        let index = 0;
-        keys.result.forEach(([time, host, type, state], i) => {
-          while (bins[index + 1]?.time <= time) index++;
-          const group = result.get(type);
-          const slot = states.indexOf(state);
-          if (!group || slot < 0) return;
-          if (!group.hosts.has(host)) group.hosts.set(host, [0, 0, 0]);
-          const ms = values.result[i];
-          group.total[slot] += ms;
-          group.series[index][slot] += ms;
-          group.hosts.get(host)[slot] += ms;
-        });
-        resolve(result);
-      };
+    const tx = db.transaction(["totals", "intervals"]);
+    const store = tx.objectStore("totals"), intervals = tx.objectStore("intervals");
+    const bounds = IDBKeyRange.bound([Math.floor(period.start / hour) * hour], [period.end], false, true);
+    const keys = store.getAllKeys(bounds), values = store.getAll(bounds);
+    const rangeKeys = intervals.getAllKeys(bounds), ranges = intervals.getAll(bounds);
+    await new Promise((resolve, reject) => {
+      tx.onabort = () => reject(tx.error);
+      tx.oncomplete = resolve;
     });
+    return summarize(keys.result, values.result, rangeKeys.result, ranges.result, period);
   } finally {
     db.close();
   }
@@ -172,6 +229,14 @@ function render() {
     if (selected) $("#title").textContent = button.querySelector("span").textContent +
       (days === 1 ? " by hour" : " by day");
   }
+  $("#explanation").textContent = ({
+    combined: "Each moment counts once across synced browsers. Active use takes priority over idle time, then focused pages take priority over playback.",
+    alongside: "PiP or background video playing while a page was in focus. Sites show the video source. Active, idle and locked refer to the focused page.",
+    foreground: "Time with a web page in focus, including time with video playing.",
+    video: "Video playing in the focused tab, excluding Picture-in-Picture.",
+    backgroundVideo: "Video playing outside the focused tab, excluding Picture-in-Picture.",
+    pip: "Picture-in-Picture playback, including time spent outside the browser."
+  })[mode];
   const group = data.groups.get(mode);
   showChart(group);
   sites = [...group.hosts].sort((a, b) => sum(b[1]) - sum(a[1]) || a[0].localeCompare(b[0]));
@@ -182,9 +247,11 @@ async function refresh() {
   const id = ++request;
   const period = range();
   try {
-    const groups = await read(period);
+    const { groups, legacy } = await read(period);
     if (id !== request) return;
+    if (!data && legacy && !sum(groups.get("combined").total)) mode = "foreground";
     data = { ...period, groups };
+    $("#legacy").hidden = !legacy;
     $("#error").hidden = true;
     $("#date").textContent = period.label;
     $("#next").disabled = offset === 0;

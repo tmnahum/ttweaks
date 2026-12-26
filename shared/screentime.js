@@ -12,31 +12,52 @@
     const db = await openScreentime();
     try {
       await new Promise((resolve, reject) => {
-        const transaction = db.transaction("totals", "readwrite");
+        const transaction = db.transaction(["totals", "sync", "intervals"], "readwrite");
         transaction.oncomplete = resolve;
         transaction.onabort = () => reject(transaction.error);
         const totals = transaction.objectStore("totals");
-        for (let at = previous.at; at < now;) {
-          const start = Math.floor(at / hour) * hour;
-          const end = Math.min(start + hour, now);
-          const elapsed = end - at;
-          function add(host, mode) {
-            const id = [start, host, mode, previous.state];
-            const read = totals.get(id);
-            read.onsuccess = () => totals.put((read.result ?? 0) + elapsed, id);
+        const intervals = transaction.objectStore("intervals");
+        const sync = transaction.objectStore("sync");
+        const profile = sync.get("id");
+        profile.onsuccess = () => {
+          const source = profile.result ?? crypto.randomUUID();
+          if (!profile.result) sync.put(source, "id");
+          save(source);
+        };
+        function save(source) {
+          for (let at = previous.at; at < now;) {
+            const start = Math.floor(at / hour) * hour;
+            const end = Math.min(start + hour, now);
+            const elapsed = end - at;
+            function add(host, mode) {
+              const id = [start, host, mode, previous.state];
+              // Each profile owns an append-only sequence of hour-relative
+              // boundaries. Adjacent checkpoints extend the last interval.
+              const key = [...id, source];
+              const from = at - start, to = end - start;
+              const ranges = intervals.get(key);
+              ranges.onsuccess = () => {
+                const times = ranges.result ?? [];
+                if (times.at(-1) === from) times[times.length - 1] = to;
+                else times.push(from, to);
+                intervals.put(times, key);
+              };
+              const read = totals.get(id);
+              read.onsuccess = () => totals.put((read.result ?? 0) + elapsed, id);
+            }
+            if (previous.host) add(previous.host, "foreground");
+            // Count wall time once per site and mode, even with several players or frames.
+            const modes = new Map();
+            for (const { host, tabId, pip, video } of previous.media ?? []) {
+              if (!modes.has(host)) modes.set(host, new Set());
+              if (pip) modes.get(host).add("pip");
+              if (video) modes.get(host).add(tabId === previous.tabId ? "video" : "backgroundVideo");
+            }
+            for (const [host, names] of modes) {
+              for (const mode of names) add(host, mode);
+            }
+            at = end;
           }
-          if (previous.host) add(previous.host, "foreground");
-          // Count wall time once per site and mode, even with several players or frames.
-          const modes = new Map();
-          for (const { host, tabId, pip, video } of previous.media ?? []) {
-            if (!modes.has(host)) modes.set(host, new Set());
-            if (pip) modes.get(host).add("pip");
-            if (video) modes.get(host).add(tabId === previous.tabId ? "video" : "backgroundVideo");
-          }
-          for (const [host, names] of modes) {
-            for (const mode of names) add(host, mode);
-          }
-          at = end;
         }
       });
     } finally {
