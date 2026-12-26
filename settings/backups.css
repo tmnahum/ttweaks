@@ -1,0 +1,9 @@
+header, body > p { margin-bottom: 16px; }
+a { color: var(--accent); }
+article { padding: 16px; margin-bottom: 12px; }
+h2 { font-size: 15px; }
+article div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+#location { margin-top: 10px; white-space: pre-line; overflow-wrap: anywhere; color: inherit; }
+#location:empty { display: none; }
+button:disabled { opacity: .6; cursor: wait; }
+#summary { margin-top: 16px; overflow-wrap: anywhere; color: inherit; }

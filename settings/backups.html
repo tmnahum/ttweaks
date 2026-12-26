@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Backups · ttweaks</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="backups.css">
+  <script defer src="../shared/screentime-db.js"></script>
+  <script defer src="../shared/backup.js"></script>
+  <script defer src="backups.js"></script>
+</head>
+<body>
+  <header><h1>Backups</h1><a href="index.html">ttweaks settings</a></header>
+  <p>Includes notes, their addresses and hourly screen time by site. Files are plain text and survive uninstall. Use a private folder outside cloud sync.</p>
+  <article id="automatic" hidden>
+    <h2>Automatic backups</h2>
+    <p>Create or select <strong>Documents/ttweaks</strong> and allow read and write access. Each browser profile keeps its own file, updated after note edits and checked every five minutes.</p>
+    <p id="location"></p>
+    <div>
+      <button id="choose">Choose folder</button>
+      <button id="resume" hidden>Allow access</button>
+      <button id="save" hidden>Back up now</button>
+      <button id="disconnect" hidden>Disconnect</button>
+    </div>
+  </article>
+  <article>
+    <h2>Transfer or restore</h2>
+    <p>After reinstalling or switching browsers, open a backup file here. Existing notes are kept. For matching hourly counters, the larger value wins. Restoring leaves tracking and note settings unchanged.</p>
+    <div>
+      <button id="restore">Restore from file</button>
+      <input type="file" accept=".json,application/json" hidden>
+      <button id="export">Export a copy</button>
+    </div>
+    <section id="review" hidden>
+      <p id="summary"></p>
+      <div><button id="merge">Merge backup</button> <button id="cancel">Cancel</button></div>
+    </section>
+  </article>
+  <p role="status"></p>
+</body>
+</html>

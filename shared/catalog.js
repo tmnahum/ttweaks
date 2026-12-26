@@ -62,7 +62,7 @@ const ttweaks = {
     "website.notes": {
       site: "All sites",
       title: "Notes",
-      description: "Save plain text for a page or website on this device. An orange pencil badge on the toolbar icon marks matching notes.",
+      description: "Save plain text for a page or website on this device. A dark N on an orange toolbar badge marks matching notes.",
       enabled: false
     },
     screentime: {

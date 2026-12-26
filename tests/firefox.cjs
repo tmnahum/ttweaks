@@ -98,6 +98,20 @@ async function test(ff) {
     await go(settings + "index.html");
     await wait(() => document.querySelector("#toggle-all:enabled"));
   };
+  await go(settings + "backups.html");
+  assert.equal(await run(() => document.querySelector("#automatic").hidden), true);
+  await run(() => {
+    const input = document.querySelector("input");
+    const transfer = new DataTransfer();
+    const data = { format: "ttweaks-1", notes: { "note.website.backup.test": "portable" }, totals: [] };
+    transfer.items.add(new File([JSON.stringify(data)], "backup.json"));
+    input.files = transfer.files;
+    input.dispatchEvent(new Event("change"));
+  });
+  await wait(() => document.querySelector("#merge:enabled")?.offsetWidth);
+  await click("#merge");
+  await wait(async () => (await browser.storage.local.get("note.website.backup.test"))["note.website.backup.test"] === "portable");
+  await run(() => browser.storage.local.remove("note.website.backup.test"));
   await loadPanel();
   assert.equal(await run(() => document.querySelectorAll("main article").length), 12);
   assert.equal(await run(() => document.querySelectorAll('[role="switch"]:checked').length), 0);
@@ -175,7 +189,8 @@ async function test(ff) {
   });
   await wait(async () => {
     const [site] = await browser.tabs.query({ url: "https://mail.test/*" });
-    return await browser.action.getBadgeText({ tabId: site.id }) === "✎";
+    return await browser.action.getBadgeText({ tabId: site.id }) === "N" &&
+      (await browser.action.getBadgeBackgroundColor({ tabId: site.id })).join() === "255,153,0,255";
   });
   await wait(async () => (await browser.scripting.getRegisteredContentScripts({ ids: ["ttweaks-dark-start"] }))
     .some(script => script.matches.includes("*://mail.test/*")));

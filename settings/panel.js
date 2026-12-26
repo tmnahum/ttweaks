@@ -10,6 +10,7 @@ const shortcuts = document.querySelector("#shortcuts");
 const destinations = document.querySelector("#destinations");
 const { tabs, scripting } = globalThis.browser ?? chrome;
 const toggleAll = document.querySelector("#toggle-all");
+document.querySelector("#backups").onclick = () => tabs.create({ url: "settings/backups.html" });
 const ids = Object.keys(ttweaks.catalog);
 const enabledIds = new Set();
 const { browsingPermission } = ttweaks;

@@ -1,5 +1,5 @@
 // Firefox loads the background scripts in manifest order.
-if (typeof importScripts === "function") importScripts("notes.js", "screentime-db.js", "screentime.js", "../tweaks/videospeed/private.js",
+if (typeof importScripts === "function") importScripts("notes.js", "screentime-db.js", "backup.js", "backup-worker.js", "screentime.js", "../tweaks/videospeed/private.js",
   "../tweaks/keymint/core.js", "../tweaks/keymint/background.js");
 
 const browsingAllowed = () => !runtime.getManifest().browser_specific_settings?.gecko ||
@@ -105,7 +105,14 @@ async function updateNoteBadge(tabId) {
     const saved = await storage.local.get(["website.notes.enabled", ...names]);
     if (badgeUpdates.get(tabId) !== request) return;
     const visible = saved["website.notes.enabled"] && names.some(name => saved[name]);
-    await action.setBadgeText({ tabId, text: visible ? "✎" : "" });
+    if (visible) {
+      await Promise.all([
+        action.setBadgeBackgroundColor({ tabId, color: [255, 153, 0, 255] }),
+        action.setBadgeTextColor?.({ tabId, color: "#291500" })
+      ]);
+      if (badgeUpdates.get(tabId) !== request) return;
+    }
+    await action.setBadgeText({ tabId, text: visible ? "N" : "" });
   } catch {
     // A tab may close during the lookup.
   } finally {
@@ -114,8 +121,6 @@ async function updateNoteBadge(tabId) {
 }
 
 async function refreshNoteBadges() {
-  await action.setBadgeBackgroundColor({ color: "#ff8a1f" });
-  await action.setBadgeTextColor?.({ color: "#291500" });
   for (const tab of await tabs.query({})) updateNoteBadge(tab.id);
 }
 const notePermissions = (globalThis.browser ?? chrome).permissions;

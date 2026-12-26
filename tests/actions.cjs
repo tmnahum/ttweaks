@@ -31,11 +31,14 @@ async function testNotes(page, popup) {
   await site.blur();
   await add.click();
   await editor.fill("Line one\nLine two");
-  await badge("✎");
-  assert.deepEqual(await popup.evaluate(() => chrome.action.getBadgeBackgroundColor({})),
-    [255, 138, 31, 255]);
-  assert.deepEqual(await popup.evaluate(() => chrome.action.getBadgeTextColor({})),
-    [41, 21, 0, 255]);
+  await badge("N");
+  assert.deepEqual(await popup.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    return Promise.all([
+      chrome.action.getBadgeBackgroundColor({ tabId: tab.id }),
+      chrome.action.getBadgeTextColor({ tabId: tab.id })
+    ]);
+  }), [[255, 153, 0, 255], [41, 21, 0, 255]]);
   await page.evaluate(() => history.pushState(null, "", "?utm_source=test"));
   await popup.reload();
   await editor.waitFor();
@@ -48,7 +51,7 @@ async function testNotes(page, popup) {
   await site.fill("");
   await badge("");
   await page.evaluate(() => history.pushState(null, "", location.pathname));
-  await badge("✎");
+  await badge("N");
   await editor.waitFor();
   await toggle.uncheck();
   await badge("");
@@ -69,11 +72,11 @@ async function testNotes(page, popup) {
   await editor.fill("Extension page");
   await editor.blur();
   assert(!await add.isVisible());
-  await badge("✎");
+  await badge("N");
   await page.goto(settings + "videospeed/index.html");
   await badge("");
   await page.goto(settings + "open-in/index.html");
-  await badge("✎");
+  await badge("N");
   await popup.reload();
   await editor.waitFor();
   assert.equal(await editor.inputValue(), "Extension page");

@@ -126,11 +126,32 @@ read tab URLs and titles across the browser, including when the popup is
 closed, so it can show badges. Website notes work without it. Addresses the
 browser still withholds cannot be matched.
 
-An orange pencil badge on the toolbar icon indicates a matching note. Both notes appear in
+A dark N on an orange toolbar badge indicates a matching note. Both notes appear in
 their respective sections, ready to edit. Changes save as you type. Clear
 the text to delete a note. Turning Notes off hides notes without deleting them.
 Notes and their matching URLs or hostnames are stored as plain text in the
 local browser profile. Avoid storing secrets.
+
+### Local backups
+
+Open **Backups** at the bottom of settings. In Chromium, choose or create
+**Documents/ttweaks** and allow read/write access to that folder. Pick a
+private local folder if Documents is cloud-synced. This is optional and
+independent of **Enable all**. Each profile writes its own JSON file after
+note edits and checks for changes every five minutes while the browser runs.
+Use **Back up now** before uninstalling. If access expires, reopen **Backups**
+and choose **Allow access**. **Disconnect** stops writes and leaves the file.
+
+In Firefox use **Export a copy**. In either browser, use **Restore from file**
+after reinstalling or to bring another profile’s data over. This is a manual
+merge. Existing notes take precedence and matching hourly screen time counters
+keep the larger value, so repeated imports do not add duplicate time. Different
+browsers’ activity in the same hour for the same site, mode and state is not
+summed. Enable Notes or screen time collection separately as needed.
+
+Files contain plain-text notes, associated URLs or hosts and screen time
+totals. They exclude settings and the 2FA vault. Delete files yourself when
+no longer needed. Removing the extension does not delete them.
 
 ### QR code generator
 
@@ -456,7 +477,7 @@ translation and Maps conversions without a browser. Run `node tests/live.cjs`
 to replay delivery timing and jitter.
 With `playwright-core` available to Node.js and `CHROME_PATH` set to a
 Chromium binary that supports unpacked extensions, run `node tests/website.cjs`,
-`node tests/actions.cjs`, `node tests/screentime.cjs`, `node tests/dashboard.cjs`, `node tests/youtube.cjs` and `node tests/videospeed.cjs`.
+`node tests/actions.cjs`, `node tests/backups.cjs`, `node tests/screentime.cjs`, `node tests/dashboard.cjs`, `node tests/youtube.cjs` and `node tests/videospeed.cjs`.
 The actions suite covers Reddit-style dialogs, mobile swipes, One Tap,
 favicon loading and privacy, button editing, URL previews, in-page navigation
 and redirect loops. The last test uses
