@@ -77,6 +77,13 @@ The extension stores your selected hostnames locally.
   as the site updates it. Counts elsewhere in the title stay visible. Turning
   it off restores the latest title supplied by the site.
 
+### QR code generator
+
+Turn on **QR code generator** under **All sites**, then click the QR icon in
+**This page** to open a scannable code in a new tab. The full URL, including
+query parameters and fragments, is encoded locally with
+[uqr 0.1.2](https://github.com/unjs/uqr) ([MIT license](settings/qr/vendor/LICENSE)).
+
 ### 2FA codes
 
 Turn on **2FA codes** under **All sites** and select **Open vault**. Create a
@@ -127,8 +134,13 @@ return after navigation, and restores scrolling on mobile. It also hides
 embedded Google One Tap popups across sites. Browser-owned prompts are
 outside the page. Uncheck this option to keep just the manual button.
 
-**Open in** starts with six icon-only shortcuts in order — Old Reddit, Genius,
-shitter.privacy2026.st, Apple Maps, archive.ph and Kagi Translate.
+**Open in** puts **Copy page as Markdown** on the left of the shortcut row.
+Click it to copy the page’s visible content with headings, lists, code and
+absolute links. Conversion runs locally with [Turndown 7.2.2](https://github.com/mixmark-io/turndown)
+([MIT license](tweaks/website/vendor/turndown/LICENSE)). Uncheck **Copy page as Markdown** to hide it.
+
+The seven default destinations are Old Reddit, Genius, shitter.privacy2026.st,
+Apple Maps, archive.ph, Kagi Translate and Google discussions.
 Only shortcuts that match the current page appear. **Monochrome icons** is on
 by default and uses theme-colored outlines for presets and grayscale custom favicons. Choose **Manage
 buttons** to add, edit, reorder, turn off or delete buttons. Clicking a

@@ -7,6 +7,33 @@ const id = require("node:crypto").createHash("sha256").update(path).digest("hex"
   .slice(0, 32).replace(/./g, digit => String.fromCharCode(97 + parseInt(digit, 16)));
 const settings = "chrome-extension://" + id + "/settings/";
 
+async function testQR(page, popup) {
+  const toggle = popup.getByRole("switch", { name: "QR code generator" });
+  const button = popup.getByRole("button", { name: "Generate QR code" });
+  await toggle.check();
+  await button.waitFor();
+  assert.equal(await button.evaluate(node => node.nextElementSibling.id), "open-vault");
+  const original = page.url();
+  await page.evaluate(() => history.replaceState(null, "", "?q=a%20b&more=%23#section"));
+  const opened = popup.context().waitForEvent("page");
+  await button.click();
+  const qr = await opened;
+  await qr.locator("canvas").waitFor();
+  assert.equal(qr.url(), settings + "qr/index.html#" + encodeURIComponent(page.url()));
+  assert.equal(await qr.getByRole("status").textContent(), page.url());
+  await qr.setViewportSize({ width: 320, height: 600 });
+  assert(await qr.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await qr.goto(settings + "qr/index.html#" + encodeURIComponent(original + "a".repeat(3000)));
+  await qr.reload();
+  await qr.getByText("This URL is too long for a QR code.").waitFor();
+  await qr.close();
+  await page.evaluate(url => history.replaceState(null, "", url), original);
+  await toggle.uncheck();
+  await popup.locator("#page").waitFor({ state: "hidden" });
+  await page.bringToFront();
+  console.log("QR code shortcut and URL handling passed");
+}
+
 async function testVolume(page, popup) {
   const mode = value => popup.locator('[name="volume"][value="' + value + '"]');
   const slider = popup.locator("#level");
@@ -470,10 +497,22 @@ async function testOpenIn(browser, page, popup) {
   await on.check();
   await button("Old Reddit").locator("svg").waitFor();
   assert.deepEqual(await popup.locator("#destinations button").evaluateAll(buttons =>
-    buttons.map(button => button.ariaLabel)), ["Open in Old Reddit", "Open in archive.ph", "Open in Kagi Translate"]);
+    buttons.map(button => button.ariaLabel)), ["Open in Old Reddit", "Open in archive.ph", "Open in Kagi Translate", "Open in Google discussions"]);
   const monochrome = popup.getByLabel("Monochrome icons");
   assert(await monochrome.isChecked());
-  assert.equal(await popup.locator("#destinations svg").count(), 3);
+  assert.equal(await popup.locator("#destinations svg").count(), 4);
+  const copy = popup.locator("#copy-markdown");
+  assert((await copy.boundingBox()).x < (await button("Old Reddit").boundingBox()).x);
+  await page.setContent(`<h1>Title</h1><p>Read <a href="/docs">this</a> <strong>now</strong>.</p>
+    <div style="display:none">hidden</div><textarea>private</textarea><script>void 0</script>`);
+  await popup.evaluate(() => { navigator.clipboard.writeText = async text => { window.copiedMarkdown = text; }; });
+  await copy.click();
+  await popup.getByText("Markdown copied").waitFor();
+  assert.equal(await popup.evaluate(() => window.copiedMarkdown),
+    "# Title\n\nRead [this](https://www.reddit.com/docs) **now**.");
+  await popup.getByRole("checkbox", { name: "Copy page as Markdown" }).uncheck();
+  await copy.waitFor({ state: "hidden" });
+  await checkNewTab("Google discussions", "https://www.google.com/search?q=%22https%3A%2F%2Fwww.reddit.com%2Fr%2Ftest%2F%22");
   await monochrome.uncheck();
   await button("Old Reddit").locator("img").waitFor();
   await visit("https://www.reddit.com/r/test/");
@@ -912,6 +951,7 @@ async function test() {
     await popup.goto(settings + "index.html");
     await popup.locator("#toggle-all:enabled").waitFor();
     assert(!await popup.locator("#page").isVisible());
+    await testQR(page, popup);
     await testVolume(page, popup);
     await testCodes(page, popup);
     await testOverlay(page, popup);

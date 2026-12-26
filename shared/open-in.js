@@ -239,7 +239,8 @@ const openIn = (() => {
       ["shitter", "shitter.privacy2026.st"],
       ["apple-maps", "Apple Maps"],
       ["archive", "archive.ph"],
-      ["kagi", "Kagi Translate"]
+      ["kagi", "Kagi Translate"],
+      ["google-discussions", "Google discussions"]
     ].map(([id, name]) => ({
       ...presets.find(preset => preset.name === name), id, enabled: true, iconOnly: true
     })),

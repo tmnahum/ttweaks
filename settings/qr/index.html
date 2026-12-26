@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>QR code · ttweaks</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-content: center; text-align: center;
+           color-scheme: light dark; background: Canvas; color: CanvasText; font: 16px system-ui; }
+    canvas { width: min(90vw, 75vh, 480px); image-rendering: pixelated; }
+    p { max-width: min(90vw, 75vh, 480px); overflow-wrap: anywhere; }
+  </style>
+  <script type="module" src="qr.js"></script>
+</head>
+<body>
+  <canvas hidden></canvas>
+  <p role="status"></p>
+</body>
+</html>

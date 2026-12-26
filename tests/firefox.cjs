@@ -99,7 +99,7 @@ async function test(ff) {
     await wait(() => document.querySelector("#toggle-all:enabled"));
   };
   await loadPanel();
-  assert.equal(await run(() => document.querySelectorAll("main article").length), 7);
+  assert.equal(await run(() => document.querySelectorAll("main article").length), 10);
   assert.equal(await run(() => document.querySelectorAll('[role="switch"]:checked').length), 0);
   assert.deepEqual(await run(async () => (await browser.permissions.getAll()).data_collection), []);
 
@@ -125,7 +125,7 @@ async function test(ff) {
   await click("#toggle-all");
   await consent(false);
   await wait(() => document.querySelector("#toggle-all").textContent === "Disable all");
-  assert.equal(await run(() => document.querySelectorAll('main [role="switch"]:checked').length), 5);
+  assert.equal(await run(() => document.querySelectorAll('main [role="switch"]:checked').length), 6);
   await loadPanel();
   await click("#toggle-all");
   await wait(() => document.querySelector("#toggle-all").textContent === "Enable all");
@@ -133,7 +133,7 @@ async function test(ff) {
   await click("#toggle-all");
   await consent(true);
   await wait(() => document.querySelector("#toggle-all").textContent === "Disable all");
-  assert.equal(await run(() => document.querySelectorAll('main [role="switch"]:checked').length), 6);
+  assert.equal(await run(() => document.querySelectorAll('main [role="switch"]:checked').length), 7);
   const tab = (await call("/window/new", { type: "tab" })).handle;
   const save = async changes => {
     await focus(panel);
@@ -259,7 +259,7 @@ async function test(ff) {
   await go(settings + "open-in/index.html");
   await wait(() => document.querySelector("#save:enabled"));
   assert.deepEqual(await run(() => [...document.querySelectorAll("#buttons h3")].map(h => h.textContent)),
-    ["Old Reddit", "Genius", "shitter.privacy2026.st", "Apple Maps", "archive.ph", "Kagi Translate"]);
+    ["Old Reddit", "Genius", "shitter.privacy2026.st", "Apple Maps", "archive.ph", "Kagi Translate", "Google discussions"]);
   await run(() => browser.storage.local.set({
     "website.openIn.rules": [{ id: "wayback", name: "Wayback Machine", domains: [],
       template: "https://web.archive.org/web/*/%s", iconOnly: true }]
@@ -353,6 +353,13 @@ async function test(ff) {
     view.document.querySelector(icon)).document.querySelector("#remove-overlay").click(), icon);
   await wait(() => browser.extension.getViews({ type: "tab" }).some(view =>
     view.document.querySelector('[role="status"]')?.textContent === "Overlay removed"));
+  await run(icon => {
+    const view = browser.extension.getViews({ type: "tab" }).find(view => view.document.querySelector(icon));
+    // The test panel is a background tab, so it can't access the real clipboard.
+    view.navigator.clipboard.writeText = async text => { view.copiedMarkdown = text; };
+    view.document.querySelector("#copy-markdown").click();
+  }, icon);
+  await wait(() => browser.extension.getViews({ type: "tab" }).some(view => view.copiedMarkdown === "Comments"));
   await run(id => browser.tabs.remove(id), redditPanel);
   await save({ "website.openIn.enabled": false, "website.overlay.enabled": false });
   assert(await run(() => !document.querySelector("rpl-dialog-sheet") && !document.querySelector("main").inert &&

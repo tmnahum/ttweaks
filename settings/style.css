@@ -49,6 +49,7 @@ details > p { margin: 0 0 6px; overflow-wrap: anywhere; }
 #page article { display: grid; gap: 8px; }
 #shortcuts { display: flex; justify-content: flex-end; align-items: flex-start; gap: 7px; }
 #shortcuts:not(:has(button:not([hidden]))) { display: none; }
+#copy-markdown { margin-right: auto; }
 #destinations { display: flex; flex: 1; min-width: 0; flex-wrap: wrap; gap: 7px; }
 #destinations button { width: 100%; }
 #site-switches:not(:has(label:not([hidden]))), #destinations:empty { display: none; }

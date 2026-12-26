@@ -2,9 +2,11 @@ const statusLine = document.querySelector('[role="status"]');
 const sites = new Map();
 const pageSection = document.querySelector("#page");
 const website = document.querySelector("#website");
+const qr = document.querySelector("#open-qr");
 const vault = document.querySelector("#open-vault");
 vault.addEventListener("click", () => location.href = ttweaks.catalog.keymint.page);
 const overlay = document.querySelector("#remove-overlay");
+const markdown = document.querySelector("#copy-markdown");
 const destinations = document.querySelector("#destinations");
 const { tabs, scripting } = globalThis.browser ?? chrome;
 const toggleAll = document.querySelector("#toggle-all");
@@ -177,6 +179,26 @@ async function publicationURL(endpoint) {
   const url = new URL(post.canonical_url);
   if (url.protocol !== "https:" || url.username || url.password || !url.pathname.startsWith("/p/")) throw new Error();
   return url;
+}
+
+async function copyMarkdown(tabId) {
+  markdown.disabled = true;
+  try {
+    const [frame] = await scripting.executeScript({
+      target: { tabId },
+      files: ["/tweaks/website/vendor/turndown/turndown.js", "/tweaks/website/markdown.js"]
+    });
+    if (!frame?.result) {
+      statusLine.textContent = "No content to copy";
+      return;
+    }
+    await navigator.clipboard.writeText(frame.result);
+    statusLine.textContent = "Markdown copied";
+  } catch {
+    statusLine.textContent = "Couldn’t copy Markdown";
+  } finally {
+    markdown.disabled = false;
+  }
 }
 
 let destinationVersion = 0;
@@ -366,6 +388,9 @@ async function addTweak(id, tweak, site) {
       siteSwitch.checked = Boolean(hostname) && ttweaks.siteChoice(values, hostname);
       siteSwitch.parentElement.hidden = values.scope !== "site";
       showSection(website, values.scope === "site" && current?.scope !== "site");
+    } else if (id === "website.qr") {
+      qr.hidden = !values.enabled || !site.page;
+      showSection(pageSection, !qr.hidden && !current?.enabled);
     } else if (id === "keymint") {
       vault.hidden = !values.enabled;
       showSection(pageSection, values.enabled && !current?.enabled);
@@ -373,6 +398,7 @@ async function addTweak(id, tweak, site) {
       overlay.hidden = !values.enabled;
       showSection(pageSection, values.enabled && !current?.enabled);
     } else if (id === "website.openIn") {
+      markdown.hidden = !values.enabled || !values.markdown || !site.page;
       showDestinations(site, values);
       showSection(pageSection, values.enabled && !current?.enabled);
     }
@@ -417,6 +443,18 @@ currentWebsite().then(async site => {
   }
   website.querySelector("p").textContent = site.page?.hostname ||
     "Open ttweaks from the toolbar on a website to use these controls.";
+  markdown.addEventListener("click", () => copyMarkdown(site.tabId));
+  qr.addEventListener("click", async () => {
+    try {
+      const url = await tabURL(await tabs.get(site.tabId));
+      if (!url) throw new Error();
+      const target = new URL("qr/index.html", location.href);
+      target.hash = encodeURIComponent(url.href);
+      await tabs.create({ url: target.href });
+    } catch {
+      statusLine.textContent = "Couldn’t open QR code";
+    }
+  });
   overlay.disabled = !site.page;
   overlay.addEventListener("click", () => removeOverlay(site.tabId));
   await Promise.all(ids.map(id => addTweak(id, ttweaks.catalog[id], site)));

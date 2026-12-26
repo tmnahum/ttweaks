@@ -52,8 +52,15 @@ const ttweaks = {
       page: "open-in/index.html",
       pageLabel: "Manage buttons",
       settings: {
+        markdown: { label: "Copy page as Markdown", default: true },
         monochrome: { label: "Monochrome icons", default: true }
       }
+    },
+    "website.qr": {
+      site: "All sites",
+      title: "QR code generator",
+      description: "Add a button to This page to open a QR code for the current URL in a new tab.",
+      enabled: false
     },
     keymint: {
       site: "All sites",
