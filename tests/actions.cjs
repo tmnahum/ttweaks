@@ -7,6 +7,160 @@ const id = require("node:crypto").createHash("sha256").update(path).digest("hex"
   .slice(0, 32).replace(/./g, digit => String.fromCharCode(97 + parseInt(digit, 16)));
 const settings = "chrome-extension://" + id + "/settings/";
 
+async function testVolume(page, popup) {
+  const mode = value => popup.locator('[name="volume"][value="' + value + '"]');
+  const slider = popup.locator("#level");
+  await mode("tab").check();
+  await popup.locator("#website #level").waitFor();
+  // Inspect the real gain node in the extension's isolated world.
+  await popup.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => {
+      const connect = AudioNode.prototype.connect;
+      AudioNode.prototype.connect = function (target, ...args) {
+        if (this instanceof MediaElementAudioSourceNode) globalThis.inputGain = target;
+        if (target === this.context.destination) {
+          globalThis.meter = this.context.createAnalyser();
+          connect.call(this, globalThis.meter);
+        }
+        return connect.call(this, target, ...args);
+      };
+    } });
+  });
+  await page.evaluate(async () => {
+    // Generate a quiet tone and play it via worker MSE, where currentSrc is empty.
+    const context = new AudioContext();
+    const tone = context.createOscillator();
+    const level = context.createGain();
+    level.gain.value = 0.03;
+    const output = context.createMediaStreamDestination();
+    tone.connect(level).connect(output);
+    tone.start();
+    const recorder = new MediaRecorder(output.stream, { mimeType: "audio/webm;codecs=opus" });
+    const recorded = new Promise(resolve => recorder.ondataavailable = e => resolve(e.data));
+    recorder.start();
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    recorder.stop();
+    const bytes = await (await recorded).arrayBuffer();
+    await context.close();
+
+    const video = document.body.appendChild(document.createElement("video"));
+    video.loop = true;
+    const worker = new Worker(URL.createObjectURL(new Blob([`
+      const source = new MediaSource();
+      onmessage = event => {
+        source.onsourceopen = () => {
+          const buffer = source.addSourceBuffer('audio/webm;codecs="opus"');
+          buffer.onupdateend = () => source.endOfStream();
+          buffer.appendBuffer(event.data);
+        };
+        postMessage(source.handle, [source.handle]);
+      };
+    `], { type: "text/javascript" })));
+    worker.onmessage = event => { video.srcObject = event.data; };
+    // A player already owned by a site graph must keep its own volume.
+    const owned = document.body.appendChild(document.createElement("audio"));
+    owned.volume = 0.4;
+    owned.loop = true;
+    owned.src = URL.createObjectURL(new Blob([bytes], { type: "audio/webm" }));
+    const site = new AudioContext();
+    site.createMediaElementSource(owned).connect(site.destination);
+    await owned.play();
+    worker.postMessage(bytes);
+    await new Promise(resolve => video.onloadedmetadata = resolve);
+    await video.play();
+    if (video.currentSrc) throw new Error("Expected a URL-less stream");
+  });
+  const ratios = { 0: 0, 25: 0.1, 50: 0.31623, 100: 1, 200: 3.16228, 300: 6.201, 400: 10, 500: 14.486 };
+  let baseline;
+  async function checkAmplitude(percent) {
+    if (baseline == null) await page.waitForTimeout(350);
+    const peak = await popup.waitForFunction(async expected => {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      const [value] = await chrome.scripting.executeScript({ target: { tabId: tab.id },
+        func: () => {
+          if (!globalThis.meter) return;
+          const samples = new Float32Array(meter.fftSize);
+          meter.getFloatTimeDomainData(samples);
+          return Math.max(...samples);
+        } });
+      const amplitude = value.result;
+      if (expected == null ? amplitude > 0.02 : Math.abs(amplitude - expected) < expected * 0.12 + 0.0001)
+        return { amplitude };
+    }, baseline == null ? null : baseline * ratios[percent]);
+    if (baseline == null) baseline = (await peak.jsonValue()).amplitude / ratios[percent];
+  }
+  for (const [position, percent] of [[125, 200], [100, 100], [175, 400], [200, 500], [25, 25], [50, 50], [0, 0], [100, 100]]) {
+    await slider.fill(String(position));
+    assert.equal(await slider.getAttribute("aria-valuetext"), percent + "%");
+    await checkAmplitude(percent);
+    const volumes = await page.evaluate(() => [...document.querySelectorAll("video, audio")].map(el => el.volume));
+    assert.deepEqual(volumes, [1, 0.4], "extension gain must leave both player controls unchanged");
+  }
+  // Drive the output beyond full scale and measure after peak shaping.
+  await slider.fill("200");
+  await popup.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => {
+      const loud = inputGain.context.createOscillator();
+      loud.connect(inputGain);
+      loud.start();
+      loud.stop(inputGain.context.currentTime + 1);
+    } });
+  });
+  await page.waitForTimeout(250);
+  const peak = await popup.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const [frame] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => {
+      const data = new Float32Array(meter.fftSize);
+      meter.getFloatTimeDomainData(data);
+      return Math.max(...data);
+    } });
+    return frame.result;
+  });
+  assert(peak > 0.7 && peak <= 0.891, "boosted peaks should stay within full scale");
+  await slider.evaluate(input => {
+    for (const position of [0, 200, 30, 175, 25, 150]) {
+      input.value = position;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  });
+  await checkAmplitude(300);
+  await mode("global").check();
+  await popup.locator("main #level").waitFor();
+  await slider.fill("50");
+  await checkAmplitude(50);
+  await mode("off").check();
+  await checkAmplitude(100);
+  await mode("tab").check();
+  await checkAmplitude(300);
+  await popup.reload();
+  await popup.getByText("300%", { exact: true }).waitFor();
+  const other = await page.context().newPage();
+  await other.route(page.url(), route => route.fulfill({ contentType: "text/html", body: "<main></main>" }));
+  await other.goto(page.url());
+  await other.bringToFront();
+  await popup.reload();
+  await slider.waitFor();
+  assert.equal(await slider.inputValue(), "100");
+  await other.close();
+  await page.bringToFront();
+  await page.reload();
+  await popup.reload();
+  await popup.getByText("300%", { exact: true }).waitFor();
+  await popup.locator("#volume button").click();
+  assert.equal(await slider.inputValue(), "100");
+  await mode("global").check();
+  await popup.locator('main #level').waitFor();
+  await slider.fill("125");
+  await popup.reload();
+  await popup.locator("main #volume").getByText("200%").waitFor();
+  await mode("off").check();
+  await slider.waitFor({ state: "detached" });
+  await page.reload();
+  console.log("Tab volume, live gain, popup persistence and reset passed");
+}
+
 async function testCodes(page, popup) {
   await page.setContent('<input autocomplete="one-time-code">');
   const toggle = popup.getByRole("switch", { name: "2FA codes" });
@@ -671,6 +825,7 @@ async function test() {
     await popup.goto(settings + "index.html");
     await popup.locator("#toggle-all:enabled").waitFor();
     assert(!await popup.locator("#website").isVisible());
+    await testVolume(page, popup);
     await testCodes(page, popup);
     await testOverlay(page, popup);
     await testOpenIn(browser, page, popup);

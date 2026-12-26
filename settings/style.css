@@ -105,3 +105,10 @@ details > p { margin: 0 0 6px; overflow-wrap: anywhere; }
 }
 .mark .site-outline { width: 19px; height: 19px; }
 img.monochrome { filter: grayscale(1); }
+
+#volume { margin-top: 10px; }
+#volume label span { margin-left: auto; color: var(--accent); font-variant-numeric: tabular-nums; }
+#level { width: 100%; margin: 10px 0 0; accent-color: var(--accent); cursor: pointer; }
+.scale { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+.scale span:last-child { text-align: right; }
+.scale button { font-size: 13px; padding: 1px 6px; }

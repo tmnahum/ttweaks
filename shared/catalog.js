@@ -21,6 +21,12 @@ const ttweaks = {
       description: "Remove counts like (12) from the start of tab titles.",
       enabled: false
     },
+    volume: {
+      site: "All sites",
+      title: "Volume",
+      description: "Adjust media volume in This website for each tab or set one level for all tabs. 100% is normal. Each doubling adds 10 dB before compression.",
+      perTab: true
+    },
     "website.overlay": {
       site: "All sites",
       title: "Behind the Overlay",
@@ -87,6 +93,7 @@ const ttweaks = {
   },
 
   defaults(id) {
+    if (id === "volume") return { "volume.scope": "off", "volume.level": 100 };
     const { enabled, settings, perSite } = this.catalog[id];
     const values = perSite
       ? { [id + ".scope"]: "off", [id + ".sites"]: [], [id + ".siteDefault"]: false }

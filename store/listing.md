@@ -1,4 +1,4 @@
-# ttweaks 1.1.3
+# ttweaks 1.1.4
 
 English · Functionality & UI · https://ttweaks.remoth.net/
 

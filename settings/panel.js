@@ -36,6 +36,7 @@ async function tabURL(tab) {
 async function currentWebsite() {
   try {
     const [tab] = await tabs.query({ active: true, currentWindow: true });
+    if (tab.url?.startsWith("file:")) return { volumeTabId: tab.id };
     const page = await tabURL(tab);
     if (page) return { tabId: tab.id, page };
   } catch {
@@ -94,7 +95,8 @@ toggleAll.addEventListener("click", async () => {
     const allowLookup = enable && await allowDislikes();
     const changes = {};
     for (const id of ids) {
-      if (ttweaks.catalog[id].perSite) changes[id + ".scope"] = enable ? "site" : "off";
+      if (ttweaks.catalog[id].perTab) changes[id + ".scope"] = enable ? "tab" : "off";
+      else if (ttweaks.catalog[id].perSite) changes[id + ".scope"] = enable ? "site" : "off";
       else if (id === "youtube.dislikes") changes[id + ".enabled"] = allowLookup;
       else changes[id + ".enabled"] = enable;
     }
@@ -123,7 +125,7 @@ function addSwitch(parent, label, accessibleName) {
   return toggle;
 }
 
-function addTweak(id, tweak, site) {
+async function addTweak(id, tweak, site) {
   const hostname = site.page?.hostname;
   if (!sites.has(tweak.site)) {
     const section = element(document.querySelector("main"), "details");
@@ -151,8 +153,11 @@ function addTweak(id, tweak, site) {
     }
   }
 
-  let siteSwitch;
-  if (tweak.perSite) {
+  let siteSwitch, volume;
+  if (tweak.perTab) {
+    element(card, "h3", tweak.title);
+    volume = await volumeControl(card, site.tabId ?? site.volumeTabId);
+  } else if (tweak.perSite) {
     element(card, "h3", tweak.title);
     siteSwitch = addSwitch(website.querySelector("#site-switches"), tweak.title,
       hostname ? tweak.title + " on " + hostname : tweak.title);
@@ -167,12 +172,15 @@ function addTweak(id, tweak, site) {
   }
 
   const description = element(card, "p", tweak.description);
-  if (tweak.perSite) {
+  if (tweak.perSite || tweak.perTab) {
     const group = element(card, "div");
     group.className = "scopes";
     group.setAttribute("role", "radiogroup");
     group.setAttribute("aria-label", tweak.title);
-    for (const [value, text] of [["off", "Off"], ["site", "Per website"], ["all", "All"]]) {
+    const scopes = tweak.perTab
+      ? [["off", "Off"], ["tab", "Per tab"], ["global", "Global"]]
+      : [["off", "Off"], ["site", "Per website"], ["all", "All"]];
+    for (const [value, text] of scopes) {
       const label = element(group, "label");
       const radio = element(label, "input");
       radio.type = "radio";
@@ -214,11 +222,16 @@ function addTweak(id, tweak, site) {
   }
 
   function render(values) {
-    if (tweak.perSite) {
+    if (tweak.perSite || tweak.perTab) {
       for (const radio of card.querySelectorAll('input[type="radio"]')) {
         radio.checked = values.scope === radio.value;
         radio.disabled = false;
       }
+    }
+    if (tweak.perTab) {
+      volume(values);
+      showWebsite(values.scope === "tab" && current?.scope !== "tab");
+    } else if (tweak.perSite) {
       siteSwitch.disabled = !hostname;
       siteSwitch.checked = Boolean(hostname) && ttweaks.siteChoice(values, hostname);
       siteSwitch.parentElement.hidden = values.scope !== "site";
@@ -235,7 +248,7 @@ function addTweak(id, tweak, site) {
     }
     if (tweak.inPanel) pageLink.hidden = !values.enabled;
     current = values;
-    if (tweak.perSite ? values.scope !== "off" : values.enabled) enabledIds.add(id);
+    if (tweak.perSite || tweak.perTab ? values.scope !== "off" : values.enabled) enabledIds.add(id);
     else enabledIds.delete(id);
     updateToggleAll();
     for (const [name, control] of Object.entries(controls)) {
@@ -246,6 +259,7 @@ function addTweak(id, tweak, site) {
   }
 
   card.addEventListener("change", ({ target }) => {
+    if (target.type === "range") return;
     if (target.type === "radio") return save("scope", target.value);
     const name = Object.keys(controls).find(key => controls[key] === target);
     save(name, target.type === "checkbox" ? target.checked : target.value);
@@ -280,3 +294,53 @@ currentWebsite().then(async site => {
 }).catch(() => {
   statusLine.textContent = "Couldn’t load settings";
 });
+
+async function volumeControl(card, tabId) {
+  const { session, local } = ttweaks.storage;
+  const key = "volume." + tabId;
+  let tabLevel = tabId == null ? 100 : (await session.get(key))[key] ?? 100;
+  const row = document.querySelector("#volume-template").content.firstElementChild.cloneNode(true);
+  const slider = row.querySelector("input");
+  let scope;
+
+  function display(level) {
+    row.querySelector("span").textContent = level + "%";
+    slider.setAttribute("aria-valuetext", level + "%");
+  }
+  slider.oninput = () => {
+    const position = slider.valueAsNumber;
+    const level = position <= 100 ? position : 100 + (position - 100) * 4;
+    display(level);
+    // Forward activation for both modes, but keep level changes on one
+    // ordered path through storage. Script injections can finish out of order.
+    if (tabId != null && level !== 100) {
+      scripting.executeScript({
+        target: { tabId, allFrames: true },
+        func: () => globalThis.ttweaksActivateVolume?.()
+      }).then(results => {
+        if (results.every(frame => !frame.result)) statusLine.textContent = "Reload the media tab";
+      }).catch(() => {});
+    }
+    if (scope === "global") local.set({ "volume.level": level });
+    else {
+      tabLevel = level;
+      if (level === 100) session.remove(key);
+      else session.set({ [key]: level });
+    }
+  };
+  row.querySelector("button").onclick = () => {
+    slider.value = 100;
+    slider.oninput();
+  };
+  return values => {
+    if (scope !== values.scope) {
+      scope = values.scope;
+      row.remove();
+      if (scope === "global") card.append(row);
+      if (scope === "tab" && tabId != null) website.querySelector("#shortcuts").before(row);
+    }
+    const level = scope === "global" ? values.level : tabLevel;
+    slider.value = level > 100 ? 100 + (level - 100) / 4 : level;
+    display(level);
+  };
+}

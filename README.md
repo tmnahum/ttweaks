@@ -3,7 +3,7 @@
 A collection of small website tweaks for Chrome and Firefox. Click the toolbar
 icon or open the extension’s options page to manage tweaks by site. All tweaks
 start off. **Enable all** sets Dark mode and Hide tab counts to **Per website**
-and turns on the other tweaks. **Disable all** turns everything off.
+and Volume to **Per tab**, and turns on the other tweaks. **Disable all** turns everything off.
 Both buttons preserve your website choices and Open in buttons. Changes
 are saved locally in the browser profile. Automatic redirects take effect
 on the next navigation. Other settings apply to open tabs immediately.
@@ -28,6 +28,31 @@ in Firefox 153 or later, open `about:addons`, choose ttweaks, then enable
 Chromium browsers have a separate file access switch as well.
 
 ## Included tweaks
+
+### Volume
+
+Under **All sites**, choose **Off**, **Per tab**, or **Global**. Per tab adds
+a Volume slider to **This website** in the toolbar popup. Each tab keeps
+its level across navigation until it closes. Global shows the slider under
+the mode selector and applies one saved level to all tabs. Switching modes
+preserves the separate levels.
+
+Drag from 0% to 100% on the left half and 100% to 500% on the right.
+Click **100%** to restore normal playback. **0%** silences supported players.
+Each doubling of the slider value adds 10 dB before compression, an
+approximation of perceived loudness. For example, 50% gives −10 dB, 200%
+gives +10 dB and 500% gives about +23.2 dB. Start at 100% and increase
+gradually, especially if you previously used a high setting.
+
+This uses Web Audio without recording or tab capture. Above 100%, dynamic
+compression and soft peak limiting reduce clipping. Loud sources may get
+less boost and can still distort. At 100% and below, audio bypasses both
+processors. The extension never
+changes the player’s volume control. It skips protected media, restricted
+cross-origin sources and players already connected to a Web Audio graph.
+Audio generated without a
+media element is unaffected. If a connected player switches to a restricted
+source and goes silent, turn Volume off and reload the page.
 
 ### Per website
 

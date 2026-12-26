@@ -73,3 +73,22 @@ runtime.onStartup.addListener(syncCover);
 storage.onChanged.addListener((changes, area) => {
   if (area === "local" && Object.keys(changes).some(key => key.startsWith("website.dark."))) syncCover();
 });
+
+// Session storage survives background worker restarts and is private to
+// trusted extension pages. Frames can only request their own tab's level.
+runtime.onMessage.addListener((message, sender, respond) => {
+  if (message?.type !== "volume.get" || !sender.tab) return;
+  const key = "volume." + sender.tab.id;
+  storage.session.get(key).then(values => respond(values[key] ?? 100));
+  return true;
+});
+tabs.onRemoved.addListener(id => storage.session.remove("volume." + id));
+storage.onChanged.addListener((changes, area) => {
+  if (area !== "session") return;
+  for (const [key, change] of Object.entries(changes)) {
+    if (!key.startsWith("volume.")) continue;
+    const id = Number(key.slice(7));
+    tabs.sendMessage(id, { type: "volume.set", level: change.newValue ?? 100 })
+      .catch(() => {}); // Closed or navigating.
+  }
+});

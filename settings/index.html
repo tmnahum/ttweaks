@@ -12,6 +12,13 @@
 </head>
 <body>
   <header><h1>ttweaks</h1><span role="status"></span><button id="toggle-all" disabled>Enable all</button></header>
+  <template id="volume-template">
+    <div id="volume">
+      <label for="level">Volume <span></span></label>
+      <input id="level" type="range" min="0" max="200" value="100">
+      <div class="scale"><span>0%</span><button title="Reset volume">100%</button><span>500%</span></div>
+    </div>
+  </template>
   <details id="website" open hidden>
     <summary><h2>This website</h2></summary>
     <p></p>
