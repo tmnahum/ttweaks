@@ -8,9 +8,9 @@ vault.addEventListener("click", () => location.href = ttweaks.catalog.keymint.pa
 const overlay = document.querySelector("#remove-overlay");
 const shortcuts = document.querySelector("#shortcuts");
 const destinations = document.querySelector("#destinations");
-const { tabs, scripting } = globalThis.browser ?? chrome;
+const { tabs, scripting, runtime } = globalThis.browser ?? chrome;
 const toggleAll = document.querySelector("#toggle-all");
-document.querySelector("#backups").onclick = () => tabs.create({ url: "settings/backups.html" });
+document.querySelector("#backups").onclick = () => tabs.create({ url: runtime.getURL("settings/backups.html") });
 const ids = Object.keys(ttweaks.catalog);
 const enabledIds = new Set();
 const { browsingPermission } = ttweaks;

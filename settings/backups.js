@@ -4,6 +4,11 @@ const automatic = typeof window.showDirectoryPicker === "function" && location.p
 let current;
 
 async function refresh() {
+  const remote = await backups.server();
+  $("#server-form").hidden = Boolean(remote);
+  $("#server-actions").hidden = !remote;
+  $("#server-info").textContent = remote ? [remote.url, "Last sync " +
+    new Date(remote.saved).toLocaleString(), remote.error].filter(Boolean).join("\n") : "";
   if (!automatic) return;
   current = await backups.connection();
   $("#automatic").hidden = false;
@@ -61,7 +66,7 @@ function cancel() {
   $("#review").hidden = true;
 }
 $("#cancel").onclick = cancel;
-const input = $("input");
+const input = $("input[type=file]");
 $("#restore").onclick = () => input.click();
 input.onchange = () => perform(async () => {
   const file = input.files[0];
@@ -83,3 +88,18 @@ $("#merge").onclick = () => perform(async () => {
 
 window.addEventListener("focus", refresh);
 refresh();
+
+$("#server-form").onsubmit = event => {
+  event.preventDefault();
+  perform(async () => {
+    const password = $("#password").value;
+    $("#password").value = "";
+    await backups.runServer("connect", $("#address").value, password);
+    statusLine.textContent = "Server connected and synced.";
+  });
+};
+$("#server-sync").onclick = () => perform(() => backups.runServer());
+$("#server-stop").onclick = () => perform(async () => {
+  await backups.runServer("disconnect");
+  statusLine.textContent = "Disconnected. The encrypted backup stays on the server.";
+});

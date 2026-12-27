@@ -77,7 +77,7 @@ const id = require("node:crypto").createHash("sha256").update(path).digest("hex"
       return JSON.parse(await (await handle.getFile()).text()).totals[0][1] === 4000;
     });
     await page.evaluate(() => chrome.storage.local.remove("note.page.about:blank"));
-    await page.setInputFiles("input", { name: "test.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) });
+    await page.setInputFiles("input[type=file]", { name: "test.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) });
     await page.click("#merge");
     await page.waitForFunction(() => document.querySelector("[role=status]").textContent.includes("Restored 1"));
     data.notes["note.website.example.org"] = "edited";
@@ -208,7 +208,7 @@ const id = require("node:crypto").createHash("sha256").update(path).digest("hex"
         request.onerror = reject;
       });
     });
-    await page.setInputFiles("input", exported);
+    await page.setInputFiles("input[type=file]", exported);
     await page.click("#merge");
     await page.waitForFunction(() => document.querySelector("[role=status]").textContent.includes("Restored 2"));
     assert.deepEqual(await page.evaluate(() => backups.snapshot()), data);

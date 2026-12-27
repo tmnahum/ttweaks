@@ -11,7 +11,7 @@
 </head>
 <body>
   <header><h1>Backups</h1><a href="index.html">ttweaks settings</a></header>
-  <p>Includes notes, their addresses and screen time totals and detailed activity timelines by site, tab and media player. Files are plain text and survive uninstall. Use a private folder outside cloud sync.</p>
+  <p>Includes notes, their addresses and screen time totals and detailed activity timelines by site, tab and media player. Local files are plain text and survive uninstall. Use a private folder outside cloud sync.</p>
   <article id="automatic" hidden>
     <h2>Automatic backups and sync</h2>
     <p>Choose the same private folder in each Chromium browser to sync notes and screen time. Each profile writes a separate file and reads the others after note edits and every five minutes. Edits and deletions sync too. Only connect a folder you trust.</p>
@@ -35,6 +35,20 @@
       <p id="summary"></p>
       <div><button id="merge">Merge backup</button> <button id="cancel">Cancel</button></div>
     </section>
+  </article>
+  <article>
+    <h2>Private server</h2>
+    <p>Encrypt notes and screen time in this browser and sync both ways every five minutes and after note changes. Edits and deletions propagate. Anyone with the password can read or change the backup. Keep a copy of the password. This browser remembers access until disconnected.</p>
+    <form id="server-form">
+      <label>Server URL <input id="address" type="url" placeholder="https://example.org/backup" required></label>
+      <label>Password <input id="password" type="password" autocomplete="off" required></label>
+      <button>Connect and sync</button>
+    </form>
+    <p id="server-info"></p>
+    <div id="server-actions" hidden>
+      <button id="server-sync">Sync server now</button>
+      <button id="server-stop">Disconnect server</button>
+    </div>
   </article>
   <p role="status"></p>
 </body>

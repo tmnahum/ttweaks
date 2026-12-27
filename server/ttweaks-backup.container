@@ -1,0 +1,16 @@
+[Container]
+Image=localhost/ttweaks-backup:live
+ContainerName=ttweaks-backup
+User=10001:10001
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=all
+PublishPort=127.0.0.1:32848:8080
+Volume=/home/hosting/projects/ttweaks-backup/data:/data:Z
+Volume=/home/hosting/projects/ttweaks-backup/verifier:/verifier:ro,Z
+
+[Service]
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

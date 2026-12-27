@@ -10,9 +10,13 @@ rules=config['ingress']
 print([r.get('hostname') for r in rules])
 if '--add' in sys.argv:
  assert rules[-1].get('hostname') is None
- if '--test' in sys.argv:
+ if '--backup' in sys.argv:
   index=next(i for i,r in enumerate(rules) if r.get('hostname')==host and not r.get('path'))
-  assert not any(r.get('hostname')==host and r.get('path') for r in rules)
+  assert not any(r.get('hostname')==host and 'backup' in r.get('path','') for r in rules)
+  rules.insert(index,dict(hostname=host,path='^/backup$',service='http://localhost:32848'))
+ elif '--test' in sys.argv:
+  index=next(i for i,r in enumerate(rules) if r.get('hostname')==host and not r.get('path'))
+  assert not any(r.get('hostname')==host and 'ryd-branch' in r.get('path','') for r in rules)
   rules.insert(index,dict(hostname=host,path='^/ryd-branch(/.*)?$',service='http://localhost:32847'))
  else:
   assert not any(r.get('hostname')==host for r in rules)

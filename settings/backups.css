@@ -7,3 +7,9 @@ article div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 #location:empty { display: none; }
 button:disabled { opacity: .6; cursor: wait; }
 #summary { margin-top: 16px; overflow-wrap: anywhere; color: inherit; }
+#server-form:not([hidden]) { display: grid; gap: 12px; margin-top: 14px; }
+#server-form label { display: grid; gap: 5px; }
+#server-form input { padding: 9px; background: transparent; color: inherit; border: 1px solid var(--line); border-radius: 6px; }
+#server-form button { justify-self: start; }
+#server-actions[hidden] { display: none; }
+#server-info { white-space: pre-line; overflow-wrap: anywhere; }

@@ -262,9 +262,8 @@ const backups = (() => {
     }
   }
 
-  async function synchronize(state) {
-    const peers = [];
-    for await (const [name, file] of state.folder.entries()) {
+  async function synchronize(state, peers = []) {
+    if (state) for await (const [name, file] of state.folder.entries()) {
       if (file.kind !== "file" || name === state.name || !name.startsWith(syncPrefix) ||
           !name.endsWith(".json") || !uuid.test(name.slice(syncPrefix.length, -5))) continue;
       const text = await (await file.getFile()).text();
@@ -366,5 +365,80 @@ const backups = (() => {
       await connection(state);
     });
   }
-  return { alarm, isNote, snapshot, exportCopy, parse, restore, connection, run };
+  const serverAlarm = alarm + ".server";
+  const server = () => backupRecord("server");
+
+  async function credentials(address, password) {
+    const url = new URL(address);
+    const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+    if ((url.protocol !== "https:" && !(local && url.protocol === "http:")) ||
+        url.username || url.password || url.search || url.hash || !password) {
+      throw new Error("Enter an HTTPS backup URL and password.");
+    }
+    const encode = text => new TextEncoder().encode(text);
+    const material = await crypto.subtle.importKey("raw", encode(password), "PBKDF2", false, ["deriveBits"]);
+    const bytes = new Uint8Array(await crypto.subtle.deriveBits({
+      name: "PBKDF2", hash: "SHA-256", iterations: 600000, salt: encode("ttweaks-server-v1")
+    }, material, 512));
+    const token = Array.from(bytes.slice(0, 32), b => b.toString(16).padStart(2, "0")).join("");
+    const key = await crypto.subtle.importKey("raw", bytes.slice(32), "AES-GCM", false, ["encrypt", "decrypt"]);
+    return { url: url.href, token, key };
+  }
+
+  async function transfer(state) {
+    const options = {
+      credentials: "omit", redirect: "error", cache: "no-store", referrerPolicy: "no-referrer"
+    };
+    const headers = { Authorization: "Bearer " + state.token };
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const response = await fetch(state.url, { ...options, headers, signal: AbortSignal.timeout(25000) });
+      if (response.status === 401) throw new Error("Server rejected the password.");
+      const tag = response.headers.get("ETag");
+      if (response.status !== 200 || !tag) throw new Error("Check the ttweaks server URL.");
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      let original = "";
+      if (bytes.length) {
+        const decoded = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.slice(0, 12) },
+          state.key, bytes.slice(12));
+        original = new TextDecoder().decode(decoded);
+      }
+      const peer = original && parse(original);
+      if (original && !peer.sync) throw new Error("Invalid server backup.");
+      const text = JSON.stringify(await synchronize(null, peer ? [peer] : []));
+      if (text === original) return;
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, state.key, new TextEncoder().encode(text));
+      const result = await fetch(state.url, {
+        ...options, method: "PUT", headers: { ...headers, "If-Match": tag },
+        body: new Blob([iv, encrypted]), signal: AbortSignal.timeout(25000)
+      });
+      if (result.status === 204) return;
+      if (result.status !== 412) throw new Error("Upload failed (HTTP " + result.status + ").");
+    }
+    throw new Error("Server changed during sync. Try again.");
+  }
+
+  function runServer(action, address, password) {
+    return navigator.locks.request(alarm, async () => {
+      if (action === "disconnect") {
+        await backupRecord("server", null);
+        await alarms.clear(serverAlarm);
+        return;
+      }
+      const state = address ? await credentials(address, password) : await server();
+      if (!state) return;
+      if (!address && action === "startup") await alarms.create(serverAlarm, { periodInMinutes: 5 });
+      try {
+        await transfer(state);
+        state.saved = Date.now();
+        state.error = "";
+      } catch (error) {
+        if (address) throw error;
+        state.error = error.message || "Server sync failed.";
+      }
+      await backupRecord("server", state);
+      if (address) await alarms.create(serverAlarm, { periodInMinutes: 5 });
+    });
+  }
+  return { serverAlarm, server, runServer, alarm, isNote, snapshot, exportCopy, parse, restore, connection, run };
 })();

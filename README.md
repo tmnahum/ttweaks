@@ -163,6 +163,21 @@ the text to delete a note. Turning Notes off hides notes without deleting them.
 Notes and their matching URLs or hostnames are stored as plain text in the
 local browser profile. Avoid storing secrets.
 
+### Private server sync
+
+In **Settings → Backups → Private server**, enter your own HTTPS endpoint
+and generated password on each profile. **Connect and sync** immediately
+merges notes and screen time, including the detailed timeline. The extension
+repeats this at startup, every five minutes and after note changes. Folder
+sync and server sync can run together. All connected locations share the
+same history. Note deletions propagate. Keep separate exports for recovery.
+
+The extension encrypts each snapshot with AES-GCM before upload. The password
+derives separate access and encryption keys. The browser stores a token and
+a non-exportable encryption key in extension IndexedDB. Disconnect removes
+these credentials and leaves the latest encrypted snapshot on the server.
+There is no password recovery. See [self-hosting instructions](server/README.md).
+
 ### Local backups and cross-browser sync
 
 In **Settings → Backups**, choose the same trusted, private folder (for
@@ -186,7 +201,7 @@ leaves files on disk.
 - Settings and the 2FA vault stay separate. Enable Notes and screen time
   collection independently in each browser.
 
-Firefox supports **Export a copy** and **Restore from file** only. Manual
+Firefox supports private server sync and manual files. Manual
 restore keeps existing notes. Sync files merge counters by source. Older
 backups without source information keep the larger matching hourly value.
 
@@ -529,6 +544,11 @@ The controller test enables incognito access only in its temporary profile
 to check isolation and cleanup across private windows. Both browser suites
 run `tests/content.cjs` to check YouTube speed memory across video types
 and in-page navigation.
+
+Run `node tests/firefox-server.cjs` after packaging to test encrypted server
+sync with two disposable Firefox profiles and a temporary Python 3 server on
+loopback. This checks password rejection, note edits and deletions, screen
+time restore, automatic sync and disconnect without using live credentials.
 
 After packaging, run `node tests/firefox.cjs` with Node.js 22 or newer,
 FFmpeg, Firefox and geckodriver available. Set `FIREFOX_PATH` and

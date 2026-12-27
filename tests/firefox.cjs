@@ -98,7 +98,14 @@ async function test(ff) {
     await go(settings + "index.html");
     await wait(() => document.querySelector("#toggle-all:enabled"));
   };
-  await go(settings + "backups.html");
+  await loadPanel();
+  const originalTabs = await call("/window/handles");
+  await click("#backups");
+  await wait(() => browser.extension.getViews({ type: "tab" }).some(view =>
+    view.document.querySelector("#server-form")));
+  const backupTab = (await call("/window/handles")).find(handle => !originalTabs.includes(handle));
+  await focus(backupTab);
+  assert.equal(await call("/url"), settings + "backups.html");
   assert.equal(await run(() => document.querySelector("#automatic").hidden), true);
   await run(() => {
     const input = document.querySelector("input");
@@ -112,6 +119,9 @@ async function test(ff) {
   await click("#merge");
   await wait(async () => (await browser.storage.local.get("note.website.backup.test"))["note.website.backup.test"] === "portable");
   await run(() => browser.storage.local.remove("note.website.backup.test"));
+  await call("/window", "DELETE");
+  await focus(panel);
+  console.log("Firefox Backups button, extension URL and file restore passed");
   await loadPanel();
   assert.equal(await run(() => document.querySelectorAll("main article").length), 12);
   assert.equal(await run(() => document.querySelectorAll('[role="switch"]:checked').length), 0);
