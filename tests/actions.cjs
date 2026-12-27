@@ -418,6 +418,57 @@ async function testCodes(page, popup) {
   console.log("2FA vault creation, live autofill and locking on disable passed");
 }
 
+async function testSignedInReddit(page) {
+  const url = "https://www.reddit.com/r/signed-in/";
+  await page.route(url, route => route.fulfill({ contentType: "text/html", body: `<!doctype html>
+    <style>.rpl-scroll-lock { overflow: hidden } main { height: 3000px }</style>
+    <body class="rpl-scroll-lock">
+    <shreddit-app user-logged-in="true">
+      <main>Feed</main>
+      <aside role="dialog" aria-modal="false">Chat</aside>
+      <div role="dialog" aria-hidden="true" style="opacity:0">Notifications</div>
+      <button id="blocking-modal">Account</button>
+      <dialog><div class="configured-xpromo configured-xpromo-bottom-sheet rpl-bottom-sheet">Get the app</div></dialog>
+    </shreddit-app>
+    <script>
+      const dialog = document.querySelector("dialog");
+      const block = event => event.preventDefault();
+      document.addEventListener("wheel", block, { passive: false });
+      dialog.addEventListener("close", () => document.removeEventListener("wheel", block));
+      dialog.showModal();
+    </script>` }), { times: 1 });
+  await page.goto(url);
+  await page.bringToFront();
+  await page.locator(".configured-xpromo").waitFor({ state: "detached" });
+  assert(await page.evaluate(() => !document.querySelector(":modal") &&
+    getComputedStyle(document.body).overflowY !== "hidden"), "a chat panel must not keep the feed locked");
+  assert.equal(await page.locator("aside, [aria-hidden=true], #blocking-modal").count(), 3);
+  await page.mouse.move(320, 320);
+  await page.mouse.wheel(0, 400);
+  await page.waitForFunction(() => scrollY > 0);
+
+  // A sheet can write a late inline lock during teardown, without a class change.
+  await page.evaluate(() => document.documentElement.style.overflow = "hidden");
+  await page.waitForFunction(() => getComputedStyle(document.documentElement).overflowY !== "hidden");
+  await page.mouse.wheel(0, 400);
+  await page.waitForFunction(() => scrollY > 400);
+
+  // A real editor can take over the lock while the app prompt is unmounting.
+  await page.evaluate(() => {
+    const sheet = document.createElement("rpl-dialog-sheet");
+    const root = sheet.attachShadow({ mode: "closed" });
+    root.innerHTML = '<dialog><textarea>My draft</textarea><xpromo-app-selector></xpromo-app-selector></dialog>';
+    document.body.append(sheet);
+    root.querySelector("dialog").showModal();
+    document.documentElement.classList.add("rpl-scroll-lock");
+    document.body.insertAdjacentHTML("beforeend", '<div class="configured-xpromo-bottom-sheet">Get the app</div>');
+  });
+  await page.locator(".configured-xpromo-bottom-sheet").waitFor({ state: "detached" });
+  assert.equal(await page.locator("rpl-dialog-sheet").count(), 1, "leave the editor in place");
+  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY), "hidden",
+    "a real modal still owns its scroll lock");
+}
+
 async function testOverlay(page, popup) {
   const toggle = popup.getByRole("switch", { name: "Behind the Overlay" });
   const automatic = popup.getByLabel("Auto-remove known popups");
@@ -437,6 +488,7 @@ async function testOverlay(page, popup) {
       <script>
         const root = document.querySelector("rpl-dialog-sheet").attachShadow({ mode: "closed" });
         root.innerHTML = '<dialog id="desktop-dynamic-upsell-dialog">Join Reddit</dialog>';
+        root.querySelector("dialog").addEventListener("close", () => window.promptClosed = true);
         root.querySelector("dialog").showModal();
       </script>`;
   await page.setContent(desktop);
@@ -447,6 +499,7 @@ async function testOverlay(page, popup) {
   await toggle.check();
   await remove.waitFor();
   await page.locator("desktop-dynamic-upsell-modal").waitFor({ state: "detached" });
+  await page.waitForFunction(() => window.promptClosed);
   await page.getByRole("button", { name: "Post" }).click();
   assert.equal(await page.locator("button").innerText(), "Read");
   assert(await page.evaluate(() => getComputedStyle(document.querySelector("main")).filter === "none" &&
@@ -484,6 +537,8 @@ async function testOverlay(page, popup) {
   });
   await page.locator("#blocking-modal").waitFor({ state: "detached" });
   assert(await page.evaluate(() => document.querySelector("dialog").open && document.body.classList.contains("rpl-scroll-lock")));
+  await testSignedInReddit(page);
+  await popup.bringToFront();
   await automatic.uncheck();
 
   await page.setViewportSize({ width: 390, height: 780 });
@@ -600,11 +655,15 @@ async function testOpenIn(browser, page, popup) {
     await popup.bringToFront();
   };
   const checkNewTab = async (name, url) => {
+    const sourceId = await popup.evaluate(async url => {
+      const tabs = await chrome.tabs.query({ currentWindow: true });
+      return tabs.find(tab => tab.url === url).id;
+    }, page.url());
     await popup.evaluate(() => {
       window.created = new Promise(resolve => {
         function opened(tab) {
           chrome.tabs.onCreated.removeListener(opened);
-          resolve(tab.pendingUrl || tab.url);
+          resolve(chrome.tabs.get(tab.id).then(({ openerTabId }) => ({ url: tab.pendingUrl || tab.url, openerTabId })));
         }
         chrome.tabs.onCreated.addListener(opened);
       });
@@ -612,7 +671,7 @@ async function testOpenIn(browser, page, popup) {
     const opened = browser.waitForEvent("page");
     await button(name).click();
     const destination = await opened;
-    assert.equal(await popup.evaluate(() => window.created), url);
+    assert.deepEqual(await popup.evaluate(() => window.created), { url, openerTabId: sourceId });
     await destination.close();
     await popup.bringToFront();
   };

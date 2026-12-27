@@ -381,6 +381,22 @@ async function test(ff) {
   });
   await wait(() => !document.querySelector("#app-upsell-blocking-bottom-sheet-seo") &&
     !document.body.classList.contains("rpl-scroll-lock"));
+  await run(() => {
+    document.body.insertAdjacentHTML("beforeend", `<shreddit-app user-logged-in="true">
+      <aside role="dialog" aria-modal="false">Chat</aside><div id="blocking-modal">Account</div>
+      <dialog class="configured-xpromo-bottom-sheet">Get the app</dialog>
+    </shreddit-app>`);
+    const dialog = document.querySelector("dialog");
+    dialog.addEventListener("close", () => document.body.dataset.closed = "true");
+    dialog.showModal();
+    document.body.classList.add("rpl-scroll-lock");
+  });
+  await wait(() => document.body.dataset.closed && !document.querySelector("dialog") &&
+    getComputedStyle(document.body).overflowY !== "hidden");
+  assert(await run(() => document.querySelector("#blocking-modal")?.textContent === "Account" &&
+    document.querySelector("aside")?.textContent === "Chat"));
+  await key("\uE00F"); // Page Down
+  await wait(() => scrollY > 0);
   await save({ "website.overlay.autoRemove": false });
   await go("https://www.reddit.com/r/manual/");
   await wait(() => document.querySelector("main")?.inert);

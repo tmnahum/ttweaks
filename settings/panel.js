@@ -254,7 +254,7 @@ async function showDestinations({ tabId, page }, values) {
         }
         if (next && rule.convert === "publication") next = await publicationURL(next);
         if (!next) throw new Error();
-        await tabs.create({ url: next.href });
+        await tabs.create({ url: next.href, openerTabId: tabId });
       } catch {
         statusLine.textContent = "Couldn’t open page";
       }
@@ -474,7 +474,7 @@ currentWebsite().then(async site => {
       if (!url) throw new Error();
       const target = new URL("qr/index.html", location.href);
       target.hash = encodeURIComponent(url.href);
-      await tabs.create({ url: target.href });
+      await tabs.create({ url: target.href, openerTabId: site.tabId });
     } catch {
       statusLine.textContent = "Couldn’t open QR code";
     }

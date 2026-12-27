@@ -2,11 +2,11 @@
 // automatic handler. Keep shared page repairs independent of popup detection.
 globalThis.ttweaksOverlay ??= (() => {
   const reddit = /(^|\.)reddit\.com\.?$/i.test(location.hostname);
+  const appPrompts = '[id^="app-upsell-blocking-bottom-sheet"], .configured-xpromo-bottom-sheet, ' +
+    ".configured-xpromo.rpl-bottom-sheet, xpromo-app-selector";
   const upsells = [
     "desktop-dynamic-upsell-modal", "#desktop-dynamic-upsell", "#desktop-dynamic-upsell-dialog",
-    "#blocking-modal", '[id^="app-upsell-blocking-bottom-sheet"]', ".configured-xpromo",
-    ".configured-xpromo-bottom-sheet",
-    "xpromo-app-selector", "shreddit-signup-drawer", '[data-testid="login-prompt-modal"]'
+    "#blocking-modal", ".configured-xpromo", appPrompts, "shreddit-signup-drawer", '[data-testid="login-prompt-modal"]'
   ].join(",");
   const dialogs = 'dialog[open], [role="dialog"], [role="alertdialog"], [aria-modal="true"]' +
     (reddit ? "," + upsells + ", rpl-dialog-sheet, rpl-modal-card, rpl-bottom-sheet, .rpl-bottom-sheet, .rpl-dialog, faceplate-modal" : "");
@@ -32,6 +32,10 @@ globalThis.ttweaksOverlay ??= (() => {
     const set = (key, value) => node.style.setProperty(key, value, "important");
     if (node === html || node === body) {
       if (style.position === "fixed") set("position", "static");
+      // Clear Reddit's inline lock first so future dialogs can still lock via CSS.
+      if (reddit && ["hidden", "clip"].includes(node.style.overflowY)) {
+        node.style.removeProperty(node.style.overflowX === node.style.overflowY ? "overflow" : "overflow-y");
+      }
       if (["hidden", "clip"].includes(style.overflowY)) set("overflow-y", "auto");
     }
     if (style.touchAction === "none") set("touch-action", "auto");
@@ -76,5 +80,5 @@ globalThis.ttweaksOverlay ??= (() => {
     }
   }
 
-  return { reddit, upsells, dialogs, snapshot, shadow, restore };
+  return { reddit, appPrompts, upsells, dialogs, snapshot, shadow, restore };
 })();

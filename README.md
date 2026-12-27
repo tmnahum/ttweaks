@@ -263,7 +263,8 @@ This can only reveal content already loaded on the page.
 
 **Auto-remove known popups** starts checked. When Behind the Overlay is
 enabled, it removes Reddit sign-up and app prompts, including ones that
-return after navigation, and restores scrolling on mobile. It also hides
+return after navigation, and restores scrolling. While you're signed in to
+Reddit, it targets only app prompts and open promotional dialogs. It also hides
 embedded Google One Tap popups across sites. Browser-owned prompts are
 outside the page. Uncheck this option to keep just the manual button.
 
@@ -535,7 +536,7 @@ to replay delivery timing and jitter.
 With `playwright-core` available to Node.js and `CHROME_PATH` set to a
 Chromium binary that supports unpacked extensions, run `node tests/website.cjs`,
 `node tests/actions.cjs`, `node tests/backups.cjs`, `node tests/screentime.cjs`, `node tests/dashboard.cjs`, `node tests/youtube.cjs` and `node tests/videospeed.cjs`.
-The actions suite covers Reddit-style dialogs, mobile swipes, One Tap,
+The actions suite covers signed-in Reddit scrolling, dialogs, mobile swipes, One Tap,
 favicon loading and privacy, button editing, URL previews, in-page navigation
 and redirect loops. The last test uses
 FFmpeg with libvpx to create temporary fixed-rate and variable-rate videos. Set `FFMPEG` if the executable
