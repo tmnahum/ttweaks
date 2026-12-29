@@ -663,15 +663,20 @@ async function testOpenIn(browser, page, popup) {
       window.created = new Promise(resolve => {
         function opened(tab) {
           chrome.tabs.onCreated.removeListener(opened);
-          resolve(chrome.tabs.get(tab.id).then(({ openerTabId }) => ({ url: tab.pendingUrl || tab.url, openerTabId })));
+          resolve({ id: tab.id, openerTabId: tab.openerTabId });
         }
         chrome.tabs.onCreated.addListener(opened);
       });
     });
     const opened = browser.waitForEvent("page");
-    await button(name).click();
+    await page.bringToFront();
+    await button(name).evaluate(button => button.click());
     const destination = await opened;
-    assert.deepEqual(await popup.evaluate(() => window.created), { url, openerTabId: sourceId });
+    const created = await popup.evaluate(() => window.created);
+    assert.equal(created.openerTabId, sourceId);
+    const tab = await popup.evaluate(id => chrome.tabs.get(id), created.id);
+    assert.equal(tab.pendingUrl || tab.url, url);
+    assert.equal(tab.active, false);
     await destination.close();
     await popup.bringToFront();
   };

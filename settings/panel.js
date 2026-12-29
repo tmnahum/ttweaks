@@ -216,6 +216,28 @@ async function copyMarkdown(tabId, markdown) {
   }
 }
 
+async function openShortcut(tabId, url) {
+  // Some browsers decide where to group a tab as soon as the link opens.
+  try {
+    await scripting.executeScript({
+      target: { tabId },
+      func: href => {
+        const link = document.createElement("a");
+        link.href = href;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        // Cra groups links opened behind the source page.
+        const mac = navigator.platform.startsWith("Mac");
+        link.dispatchEvent(new MouseEvent("click", { view: window, metaKey: mac, ctrlKey: !mac }));
+      },
+      args: [url]
+    });
+  } catch {
+    // Restricted pages may disallow script injection.
+    await tabs.create({ url, openerTabId: tabId, active: false });
+  }
+}
+
 let destinationVersion = 0;
 async function showDestinations({ tabId, page }, values) {
   const { enabled, rules, icons, monochrome } = values;
@@ -254,7 +276,7 @@ async function showDestinations({ tabId, page }, values) {
         }
         if (next && rule.convert === "publication") next = await publicationURL(next);
         if (!next) throw new Error();
-        await tabs.create({ url: next.href, openerTabId: tabId });
+        await openShortcut(tabId, next.href);
       } catch {
         statusLine.textContent = "Couldn’t open page";
       }
