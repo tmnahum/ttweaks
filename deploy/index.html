@@ -4,49 +4,74 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ttweaks — Tweaks for your favorite sites</title>
 <link rel="icon" type="image/svg+xml" sizes="any" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2032%2032%22%3E%3Crect%20width=%2232%22%20height=%2232%22%20rx=%225%22%20fill=%22%23757575%22/%3E%3Cpath%20fill=%22white%22%20d=%22M8%207h16v4h-6v14h-4V11H8z%22/%3E%3C/svg%3E">
+<meta name="description" content="Customize playback, hide distractions, read pages aloud and keep notes with ttweaks for Chrome and Firefox.">
 <style>
-*{box-sizing:border-box}body{background:#f6f7f1;color:#152f29;font:16px/1.55 system-ui;margin:0}main{width:min(940px,90%);margin:auto}header,footer,section,nav{display:flex;align-items:center;justify-content:space-between;gap:16px}header,footer{padding:24px 0;border-bottom:1px solid #cfd8ce}strong{font-size:24px;letter-spacing:-1px}small,footer{font:14px monospace;color:#48645a}section{padding:70px 0;gap:5%}h1{font-size:clamp(44px,6vw,72px);letter-spacing:-.065em;line-height:1;margin:0}p{max-width:420px;color:#496159;font-size:18px;margin:24px 0}nav{justify-content:flex-start;flex-wrap:wrap}a,button{color:#06654d;font:inherit;font-weight:650;cursor:pointer}button{background:#08664f;color:white;border:0;border-radius:10px;font-size:14px;padding:8px 12px}aside{background:#d5eddb;border-radius:24px;padding:46px 28px;width:42%;flex:none;background-image:radial-gradient(#abcdb9 1px,transparent 1px);background-size:14px 14px}article{background:white;border-radius:14px;padding:14px;box-shadow:0 10px 28px #163b2920}figure{margin:0 0 12px;background:linear-gradient(150deg,#233c36,#0b1919);border-radius:8px;aspect-ratio:16/9;display:grid;place-items:center;color:white;font-size:34px}article button{width:100%;background:#edf1ed;color:#223831}#related{padding-top:12px;font-size:14px}details{background:white;border:1px solid #d7dfd6;border-radius:14px;margin-bottom:12px;padding:18px 24px}summary{font-weight:650;cursor:pointer}li{margin:10px 0}code{overflow-wrap:anywhere;background:#eef4ef;padding:4px}ol{padding-left:22px}footer{margin:24px 0;border:0;flex-wrap:wrap}h2{letter-spacing:-1px}@media(max-width:740px){section{display:block;padding:40px 0 10px}aside{width:100%;margin-top:32px;padding:26px}details{padding:16px}article{max-width:340px;margin:auto}}
-.intro{padding:56px 0 40px;border-bottom:1px solid #cfd8ce}
-.intro p{max-width:560px}
-section{padding:8px 0}
-section strong{font:600 15px system-ui;color:#08664f}
-h3{font-size:clamp(24px,3vw,32px);line-height:1.2;letter-spacing:-.04em;margin:8px 0}
-section p{margin:14px 0}
-@media(max-width:740px){.intro{padding:36px 0}h1{font-size:clamp(32px,9.5vw,56px)}}
-
-.downloads{gap:0 20px}
-.downloads a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;text-underline-offset:3px}
-.downloads .recommended{background:#08664f;color:white;border-radius:10px;padding:14px 20px;text-decoration:none}
-.downloads .recommended::after{content:"↓" / "";margin-left:8px}
-.downloads .recommended:hover{background:#054c3a}
-.downloads a:hover{text-decoration-thickness:2px}
-.intro a:focus-visible{outline:2px solid #08664f;outline-offset:4px}
-.intro .compat{font-size:15px;margin:18px 0 0}
-.compat a{font-weight:500;text-underline-offset:2px}
-details[id]{scroll-margin-top:20px}
-@media(max-width:560px){
- .downloads{justify-content:center;gap:4px 16px}
- .downloads a:first-child{width:100%}
- .downloads a:not(.recommended){font-size:15px}
- .intro .compat{margin-top:4px}
-}
-.speed-demo{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:6px}
-#speed{font-variant-numeric:tabular-nums}
-.site-demo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.site-demo button{padding-inline:6px}
-.site-demo button[aria-pressed=true]{color:white;background:#08664f}
-.site-demo figure{display:block;place-items:normal;aspect-ratio:auto;grid-column:1/-1;font-size:14px;color:#223831;background:#f7f9f7;border:1px solid #dde7df;overflow:hidden;margin:0 0 4px}
-.site-demo figcaption{padding:10px 16px;background:#dde7df;font-weight:650}
-.site-demo figure div{padding:12px 16px;border-top:1px solid #92ac9c40}
-.site-demo figure.dark{color:#f2f6f3;background:#172622;border-color:#172622}
-.site-demo figure.dark figcaption{background:#2d433c}
+*{box-sizing:border-box}
+:root{--ink:#172f29;--paper:#faf9f2;--green:#10674d;--rule:#cbd3c8;--mute:#485e56;--lime:#d5f68c}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{width:min(1120px,90%);margin:auto}
+header,footer,.row,.downloads,.tools,.bar{display:flex;align-items:center;gap:18px}
+header,footer{padding:22px 0;border-bottom:1px solid var(--rule);font-size:14px}
+header strong{font-size:25px;letter-spacing:-1.5px;margin-right:auto}
+header strong:before{content:"T";display:inline-grid;place-items:center;background:var(--ink);color:var(--lime);width:33px;height:33px;border-radius:9px;font-size:21px;margin-right:9px}
+a,button{color:var(--green);font:inherit;font-weight:650;cursor:pointer;text-underline-offset:3px}
+header a,.downloads a{text-decoration:none}
+header a:hover,.downloads a:hover{text-decoration:underline}
+button{background:transparent;border:1px solid #81998d;border-radius:8px;padding:7px 12px;font-size:14px;color:inherit}
+button:hover,button[aria-pressed=true]{background:var(--lime);color:var(--ink)}
+.hero,.group{display:grid;grid-template-columns:1.12fr 1fr;gap:6%;align-items:center;padding:68px 0}
+.hero>*{min-width:0}
+small,.label{font:600 12px/1.5 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.1em;color:var(--green)}
+h1,h2,h3,p{margin:0}
+h1,h2{line-height:1.02;letter-spacing:-.065em}
+h1{font-size:clamp(54px,6.3vw,83px);margin:18px 0 22px}
+h1 em{color:var(--green);font:italic 1.06em/1 Georgia,serif;letter-spacing:-.06em}
+p,footer{color:var(--mute)}
+.lead{font-size:19px;max-width:46ch}
+.downloads{flex-wrap:wrap;gap:8px;margin:28px 0 14px}
+.downloads a{padding:11px 14px;border:1px solid #91a59a;border-radius:10px;font-size:14px;color:var(--ink)}
+.downloads .recommended{background:var(--ink);border-color:var(--ink);color:white}
+.recommended:before{content:"↓ ";color:var(--lime)}
+.compat{font-size:14px}
+aside{padding:clamp(16px,3vw,40px);background:radial-gradient(#9fc1a6 .85px,transparent 1px) 0 0/13px 13px,#d4e9d4;border-radius:26px}
+article{border:1px solid var(--ink);border-radius:16px;overflow:hidden;background:white;box-shadow:0 5px 0 var(--ink),0 18px 30px #21493226}
+.bar{padding:14px 16px;font-size:13px;font-weight:600}
+.bar:before{content:"● ● ●";color:#79988a;font-size:10px}
+.scene{position:relative;margin:0 12px;border-radius:9px;overflow:hidden}
+svg{display:block;width:100%}
+.row{position:absolute;bottom:12px;left:12px;gap:4px;color:white;background:#112820eb;border-radius:9px;padding:4px}
+.row button{font-size:18px;border:0;line-height:1}
+output{font:600 15px monospace;min-width:6ch;text-align:center}
+.tools{padding:12px;gap:6px;flex-wrap:wrap}
+.tools button{flex:auto;font-size:13px;padding:8px}
+#related{padding:0 16px 14px;font-size:14px}
+.dark{background:#142823;color:white}
+aside .label{display:block;text-align:center;margin-top:23px;font-size:11px}
+h2{font-size:clamp(38px,4.4vw,56px);padding:42px 0 30px;border-top:1px solid var(--ink)}
+.group{grid-template-columns:1fr 2.6fr;align-items:start;border-top:1px solid var(--rule);padding:32px 0 38px;gap:4%}
+h3{font-size:23px;letter-spacing:-.045em;line-height:1.2}
+h3 small{display:block;margin-bottom:8px}
+dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 36px;margin:0}
+dt{font-size:17px;font-weight:700;letter-spacing:-.025em}
+dd{margin:5px 0 0;color:var(--mute);font-size:15px}
+details{padding:18px 0;border-top:1px solid var(--rule);overflow-wrap:anywhere}
+summary{font-size:18px;font-weight:650;cursor:pointer}
+details[open] summary{margin-bottom:16px}
+li{margin:10px 0}
+code{background:#e5ebdf;padding:4px}
+ol{padding-left:22px}
+footer{justify-content:space-between;flex-wrap:wrap;border-top:1px solid var(--rule);border-bottom:0;margin:32px 0}
+@media(max-width:900px){.hero,.group{grid-template-columns:1fr;gap:30px;padding:36px 0}aside{max-width:540px;width:100%;margin:auto}.lead{max-width:58ch}}
+@media(max-width:600px){header{gap:12px;font-size:13px}header strong{font-size:21px}header a[href="#installation"]{display:none}dl{grid-template-columns:1fr;gap:20px}h1{font-size:clamp(42px,11vw,62px)}.lead{font-size:17px}.downloads a{padding:10px;font-size:13px}.tools button{font-size:12px}.group{gap:20px}h3 small{display:inline;margin-right:10px}}
 </style>
 <script defer src="downloads.js"></script>
 <main>
-<header><strong>ttweaks</strong><small>EXTENSION / v1.1.4</small><a href="https://github.com/tmnahum/ttweaks">GitHub</a></header>
-<div class="intro">
-<h1>Tweaks for<br>your favorite sites.</h1>
-<p>One browser extension, a growing collection of tweaks. Pick the ones you want and adjust each one from the toolbar.</p>
+<header><strong>ttweaks</strong><a href="#features">Features</a><a href="#installation">Install</a><a href="https://github.com/tmnahum/ttweaks">GitHub ↗</a></header>
+<div class="hero">
+<div>
+<small>Desktop extension · v1.1.4</small>
+<h1>Your browser,<br><em>your rules.</em></h1>
+<p class="lead">Hide YouTube distractions, speed up a lecture or leave a note on a page. Every tweak starts off. Turn on just the ones you want from the toolbar.</p>
 <nav class="downloads" data-downloads aria-label="Download ttweaks">
 <a data-build="chromium" href="/ttweaks.zip?v=1.1.4" download>Chrome &amp; Chromium ZIP</a>
 <a data-build="firefox" href="/ttweaks-firefox.zip?v=1.1.4" download>Firefox ZIP</a>
@@ -57,43 +82,88 @@ details[id]{scroll-margin-top:20px}
 <p class="compat" data-tip="chromium" hidden>Extract the ZIP, then <a href="#install-chromium">load the folder in Developer mode</a>.<br>In Helium or ungoogled-chromium, <a href="#install-crx">enable CRX installs</a> first.</p>
 <p class="compat" data-tip="crx" hidden>In Helium or ungoogled-chromium, <a href="#install-crx">enable CRX installs</a> first.</p>
 </div>
-<h2>Available tweaks</h2>
-<section>
-<div><strong>YouTube</strong>
-<h3>Collapse related videos</h3>
-<p>Use the centered show/hide button, the “None” filter, or both together. Choose whether each video starts collapsed or expanded. This setting applies to both controls. Reopen the sidebar to pick up where you left off.</p>
-<h3>Return YouTube Dislike</h3>
-<p>See estimated dislike counts on videos and Shorts, plus a rating bar on watch pages. This switch is off by default. Turning it on sends video IDs to <a href="https://returnyoutubedislike.com/" rel="noreferrer">Return YouTube Dislike</a>.</p></div>
-<aside aria-label="Try the YouTube toggle"><article><figure aria-hidden="true">▶</figure>
-<button id="toggle" aria-expanded="false" aria-controls="related">Show related videos ⌄</button>
-<div hidden id="related">▶　A walk through the forest<br>▶　Morning by the lake</div></article></aside>
-</section>
-<section>
-<div><strong>All sites</strong>
-<h3>Video Speed Controller</h3>
-<p>Press A or D to change speed, S for 1.8×, or E to reset. Step through video with comma and period. On YouTube, pause first to use its native frame controls.</p>
-<p>Press W to show or hide the controller. It starts hidden and briefly shows speed changes. Open Controller settings to remember speed and visibility per site or globally.</p></div>
-<aside aria-label="Try changing the playback speed"><article>
-<figure><output id="speed" aria-label="Playback speed">1.00×</output></figure>
-<div class="speed-demo"><button data-step="-1">−0.1</button><button data-step="0">Reset</button><button data-step="1">+0.1</button></div>
-</article></aside>
-</section>
-<section>
-<div><strong>Per website</strong>
-<h3>Dark mode</h3>
-<p>Darken light surfaces and adjust text and borders. Choose individual websites or apply it everywhere.</p>
-<h3>Hide tab counts</h3>
-<p>Remove leading counts like (12) from tab titles. Turn the tweak off to restore the latest title.</p>
-<h3>Behind the Overlay</h3>
-<p>Dismiss popups and restore scrolling in one click. Auto-remove handles Reddit sign-up and app prompts and hides embedded Google One Tap popups.</p>
-<h3>Open in</h3>
-<p>Look up archived pages, translate with Google or Kagi, open Shorts in the regular YouTube player, or switch between Google Maps and Apple Maps. Use labels or compact site icons. Add custom buttons and redirects for selected domains and URLs.</p></div>
-<aside aria-label="Try dark mode and tab counts"><article class="site-demo">
-<figure id="inbox"><figcaption><span id="count">(12) </span>Inbox</figcaption>
-<div>Weekend hiking plans</div><div>Photos from the lake</div></figure>
+<aside aria-label="Interactive preview">
+<article id="inbox">
+<div class="bar"><span><span id="count">(12) </span>Field recordings · Sunset</span></div>
+<div class="scene">
+<svg viewBox="0 0 440 250" aria-hidden="true">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#ff9b68"/><stop offset="1" stop-color="#ffe5a5"/></linearGradient></defs>
+<path fill="url(#sky)" d="M0 0h440v250H0z"/>
+<circle cx="286" cy="98" r="58" fill="#fff3ba"/>
+<path fill="#e07b48" d="M0 110L95 64l64 35 30-6 81 44 170-58v171H0"/>
+<path fill="#70896c" d="M0 65q76 17 155 65t155-7Q380 78 440 70v180H0"/>
+<path fill="#f9d495" d="M0 150h440v100H0"/>
+<path stroke="#fff7cc" stroke-width="3" d="M255 155h47m-22 6h42m-70 9h58m-32 10h27m-62 11h81"/>
+<path fill="#245c50" d="M0 90q50 4 105 43t113 42L0 201M440 108q-36 3-72 35t-82 42l154 10"/>
+<path fill="#123e37" d="M0 155q65 4 150 50t160 7l130-52v90H0"/>
+<path d="M108 53q6-2 12 5 2-8 11-9m13-12q6 0 9 5 2-6 8-6" stroke="#233e35" stroke-width="2.5" fill="none"/>
+</svg>
+<div class="row"><button data-step="-1" aria-label="Slow down">−</button><output id="speed" aria-label="Playback speed">1.00×</output><button data-step="1" aria-label="Speed up">+</button><button data-step="0" aria-label="Reset speed">↺</button></div>
+</div>
+<div class="tools">
 <button id="dark" aria-pressed="false" aria-controls="inbox">Dark mode</button>
 <button id="hide-count" aria-pressed="false" aria-controls="count">Hide count</button>
-</article></aside>
+<button id="toggle" aria-expanded="false" aria-controls="related">Show related videos ⌄</button>
+</div>
+<div hidden id="related">▶　A walk through the forest<br>▶　Morning by the lake</div>
+</article>
+<span class="label">↑ Try the controls</span>
+</aside>
+</div>
+<h2 id="features">Inside ttweaks</h2>
+<section class="group">
+<h3><small>01</small>Video &amp; audio</h3>
+<dl>
+<div><dt>Playback speed</dt><dd>Drag the controller anywhere. Use A and D to change speed, S for 1.8×, E to reset and W to show or hide it. Customize shortcuts and step through frames.</dd></div>
+<div><dt>Speed memory</dt><dd>Remember speeds globally or by site. Give YouTube videos, Shorts, music and live streams separate speeds, and set rules for individual sites.</dd></div>
+<div><dt>Picture-in-Picture</dt><dd>Pop a supported video out over your other tabs. Seek from the controller or catch up to a live stream.</dd></div>
+<div><dt>Volume boost</dt><dd>Set the volume per tab or across all tabs. Mute a noisy player or boost quiet audio up to 500% on supported sites.</dd></div>
+</dl>
+</section>
+<section class="group">
+<h3><small>02</small>YouTube</h3>
+<dl>
+<div><dt>Hide recommendations</dt><dd>Collapse the sidebar and end screen. Use a toggle, a “None” filter or both. Choose how each video starts and hide the notification bell with the sidebar.</dd></div>
+<div><dt>Return YouTube Dislike</dt><dd>See estimated dislikes on videos and Shorts, plus a rating bar on watch pages. Enabling this sends video IDs to <a href="https://returnyoutubedislike.com/" rel="noreferrer">Return YouTube Dislike</a>.</dd></div>
+</dl>
+</section>
+<section class="group">
+<h3><small>03</small>Reading &amp; focus</h3>
+<dl>
+<div><dt>Dark mode</dt><dd>Darken bright pages while keeping photos and videos intact. Choose individual websites or use it everywhere.</dd></div>
+<div><dt>Hide tab counts</dt><dd>Remove unread counts like (12) from tab titles. Set it per site or across the browser.</dd></div>
+<div><dt>Behind the Overlay</dt><dd>Dismiss a popup and restore scrolling in one click. Automatically clear Reddit app and signup prompts and embedded Google One Tap popups.</dd></div>
+<div><dt>Read aloud</dt><dd>Right-click a selection or start at a word. Follow the highlight as you listen, pause and resume, or change the speed and local voice.</dd></div>
+<div><dt>Page and website notes</dt><dd>Pin a note to one URL or an entire site. A toolbar badge tells you when a note is waiting. Edits save as you type.</dd></div>
+<div><dt>Copy page as Markdown</dt><dd>Copy visible text with headings, lists, code and links intact. The conversion runs in your browser.</dd></div>
+</dl>
+</section>
+<section class="group">
+<h3><small>04</small>Open in</h3>
+<dl>
+<div><dt>Archives and translation</dt><dd>Find an older copy with the Wayback Machine or archive.ph. Translate the current page with Kagi, Google or Yandex.</dd></div>
+<div><dt>Alternate views</dt><dd>Switch to Old Reddit, Redlib, Invidious, Nitter or Shitter. Open Shorts as regular videos, Substack posts at the publication, or repositories in github.dev.</dd></div>
+<div><dt>Music and lyrics</dt><dd>Look up lyrics on Genius or find a track on another service, including Spotify, Apple Music, Bandcamp and YouTube Music.</dd></div>
+<div><dt>Maps and directions</dt><dd>Move searches, pins and routes between Apple Maps and Google Maps. Keep stops and travel modes when the link includes them.</dd></div>
+<div><dt>Research a page</dt><dd>Find discussions with your preferred search engine, check a site’s technology with Wappalyzer or look up a public URL on VirusTotal.</dd></div>
+<div><dt>Custom buttons and redirects</dt><dd>Arrange icons or text labels in the popup. Match domains, paths or queries, test URL templates and redirect matching links automatically.</dd></div>
+</dl>
+</section>
+<section class="group">
+<h3><small>05</small>Toolbar tools</h3>
+<dl>
+<div><dt>QR codes</dt><dd>Turn the current URL into a scannable QR code locally, including its query and fragment.</dd></div>
+<div><dt>2FA codes</dt><dd>Store time-based codes in a password-protected Keymint vault. Import accounts, copy or autofill codes on approved sites, and save encrypted vault backups.</dd></div>
+</dl>
+</section>
+<section class="group">
+<h3><small>06</small>Activity &amp; sync</h3>
+<dl>
+<div><dt>Screentime dashboard</dt><dd>Browse hourly charts and searchable site rankings for a day, week or 30 days. Separate active, idle and locked time. Collection is opt-in and skips private tabs.</dd></div>
+<div><dt>Video while browsing</dt><dd>Compare focused, background and Picture-in-Picture playback. See when watching overlaps with browsing and count shared screen time only once.</dd></div>
+<div><dt>Backups and restore</dt><dd>Export your data and restore a saved backup. In Chromium, choose a private folder for automatic backups and cross-browser sync.</dd></div>
+<div><dt>Private server sync</dt><dd>Connect your own HTTPS server to merge notes and screen time across profiles. Sync at startup, every five minutes and after note changes.</dd></div>
+</dl>
 </section>
 <h2 id="installation">Installation</h2>
 <details id="install-firefox"><summary>Firefox · temporary add-on</summary>
