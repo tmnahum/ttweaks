@@ -14,9 +14,10 @@ test("background protects vault operations and exact-origin codes", async () => 
       delete obj[key];
     },
   });
+  let changed;
   const event = { addListener() {} };
   const browser = {
-    storage: { onChanged: event, local: area(local), session: area(session) },
+    storage: { onChanged: { addListener: (l) => (changed = l) }, local: area(local), session: area(session) },
     runtime: {
       getURL: (p) => "moz-extension://test/" + p,
       onMessage: { addListener: (l) => (listener = l) },
@@ -63,7 +64,7 @@ test("background protects vault operations and exact-origin codes", async () => 
   await send("unlock", { password: "correct horse battery" });
   session["keymint.session"].expires = 0;
   assert.equal((await send("code", { id }, site)).ok, false);
-  for (const minutes of [-1, 2, "15", null, Infinity])
+  for (const minutes of [-2, 2, "15", null, Infinity])
     assert.equal((await send("autoLock", { minutes })).ok, false);
   for (const minutes of [1, 5, 15, 30, 60, 0]) {
     assert.equal((await send("autoLock", { minutes })).ok, true);
@@ -89,4 +90,17 @@ test("background protects vault operations and exact-origin codes", async () => 
   delete session["keymint.session"]; // Browser restart clears session storage, retaining local settings.
   assert.equal((await send("status")).data.unlocked, false);
   assert.equal((await send("status")).data.autoLockMinutes, 0);
+  for (const action of ["lock", "disable", "change"]) {
+    assert.equal((await send("autoLock", { minutes: -1 })).ok, true);
+    assert.equal((await send("status")).data.unlocked, false);
+    await send("unlock", { password: "correct horse battery" });
+    delete session["keymint.session"];
+    assert.equal((await send("code", { id }, site)).ok, true);
+    assert.equal((await send("status")).data.expires, null);
+    if (action === "disable") changed({ "keymint.enabled": { newValue: false } }, "local");
+    else if (action === "change") await send("autoLock", { minutes: 0 });
+    else await send("lock");
+    assert.equal((await send("status")).data.unlocked, false);
+    assert.equal(local["keymint.persistentKey"], undefined);
+  }
 });

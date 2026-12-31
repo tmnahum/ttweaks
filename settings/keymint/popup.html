@@ -40,17 +40,18 @@
           ><button class="primary" id="unlock-button">Unlock vault</button>
         </form>
         <label
-          >Auto-lock after<select id="auto-lock" aria-describedby="auto-lock-help">
+          >Auto-lock<select id="auto-lock" aria-describedby="auto-lock-help">
             <option value="1">1 minute</option>
             <option value="5">5 minutes</option>
             <option value="15" selected>15 minutes</option>
             <option value="30">30 minutes</option>
             <option value="60">1 hour</option>
-            <option value="0">Never (∞)</option>
+            <option value="0">Until browser restarts</option>
+            <option value="-1">Never</option>
           </select></label
         >
         <p id="auto-lock-help" class="hint">
-          Applies from your next unlock. A browser restart or the Lock button always locks your vault.
+          Applies on your next unlock. Choosing <strong>Never</strong> saves the vault key on this device so anyone with access to your browser profile can use your codes. Use Lock to remove the saved key.
         </p>
         <a id="restore" href="restore.html" target="_blank" rel="noopener" hidden>Restore encrypted backup</a>
         <p class="hint">Keep your original recovery codes: there is no password reset.</p>

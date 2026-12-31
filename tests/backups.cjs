@@ -32,7 +32,7 @@ const id = require("node:crypto").createHash("sha256").update(path).digest("hex"
         request.onsuccess = () => { request.result.close(); resolve(); };
         request.onerror = () => reject(request.error);
       });
-      await chrome.storage.local.set({ "keymint.vault": "excluded" });
+      await chrome.storage.local.set({ "keymint.vault": "excluded", "keymint.persistentKey": "excluded" });
       await backups.restore({ ...data, totals: [] });
     }, data);
     // Upgrading a backup-only connection requires explicitly selecting the folder.

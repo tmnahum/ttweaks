@@ -1,7 +1,12 @@
 (() => {
   const browser = globalThis.browser ?? chrome;
   const K = Keymint;
-  const AUTO_LOCK_MINUTES = [1, 5, 15, 30, 60, 0];
+  const NEVER = -1;
+  const AUTO_LOCK_MINUTES = [1, 5, 15, 30, 60, 0, NEVER];
+  async function lock() {
+    await browser.storage.local.remove("keymint.persistentKey");
+    await browser.storage.session.remove("keymint.session");
+  }
   async function autoLockMinutes() {
     const { "keymint.autoLockMinutes": autoLockMinutes = 15 } =
       await browser.storage.local.get("keymint.autoLockMinutes");
@@ -9,6 +14,10 @@
   }
   async function vaultState() {
     const { "keymint.vault": vault } = await browser.storage.local.get("keymint.vault");
+    if (vault && (await autoLockMinutes()) === NEVER) {
+      const { "keymint.persistentKey": key } = await browser.storage.local.get("keymint.persistentKey");
+      if (key) return { vault, session: { key, expires: null }, accounts: await K.open(vault, key) };
+    }
     const { "keymint.session": session } = await browser.storage.session.get("keymint.session");
     if (!session || (session.expires !== null && session.expires <= Date.now())) {
       if (session) await browser.storage.session.remove("keymint.session");
@@ -41,6 +50,7 @@
       };
     if (m.type === "autoLock") {
       if (!AUTO_LOCK_MINUTES.includes(m.minutes)) throw Error("Choose a valid auto-lock duration.");
+      if (m.minutes !== NEVER) await browser.storage.local.remove("keymint.persistentKey");
       await browser.storage.local.set({ "keymint.autoLockMinutes": m.minutes });
       return true;
     }
@@ -71,13 +81,18 @@
         }
       } else await browser.storage.local.set({ "keymint.vault": await K.seal([], key, salt) });
       const minutes = await autoLockMinutes();
+      await lock();
+      if (minutes === NEVER) {
+        await browser.storage.local.set({ "keymint.persistentKey": key });
+        return true;
+      }
       await browser.storage.session.set({
         "keymint.session": { key, expires: minutes === 0 ? null : Date.now() + minutes * 60 * 1000 },
       });
       return true;
     }
     if (m.type === "lock") {
-      await browser.storage.session.remove("keymint.session");
+      await lock();
       return true;
     }
     if (!state.session) {
@@ -169,7 +184,7 @@
   browser.storage.onChanged.addListener((changes, area) => {
     const change = changes["keymint.enabled"];
     if (area === "local" && change && !change.newValue) {
-      queue = queue.then(() => browser.storage.session.remove("keymint.session")).catch(console.error);
+      queue = queue.then(lock).catch(console.error);
     }
   });
 })();
